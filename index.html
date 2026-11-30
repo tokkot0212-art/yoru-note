@@ -100,6 +100,9 @@ details.mset > *:not(summary){margin-bottom:8px}
 .clock{font-family:var(--mono);font-size:2.4rem;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 
 label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:500}
+.jtop{display:flex;gap:10px;align-items:flex-end}.jscore input{width:5em;text-align:right}.jtop input{min-width:0}
+.topic{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.jsub{display:flex;gap:10px;align-items:baseline;margin-top:4px}
 textarea,input[type=text],input[type=search]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:64px;resize:vertical}
 .mood{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -223,6 +226,7 @@ button:disabled{opacity:.45;cursor:default}
 .arearow{align-items:center;gap:8px}.arearow .seg{margin-top:0}
 .waket span{text-align:center;font-size:.72rem;color:var(--muted)}
 .mrow.log{grid-template-columns:1.6fr 1fr .8fr .9fr}
+.wslot{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.wslot select{width:auto;flex:none;padding:8px}.wslot input{flex:1;min-width:0}
 .modesel{display:flex;flex-direction:column;gap:8px}
 .seg.big{display:flex;width:100%;border-radius:14px;margin-top:0}.seg.big button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;font-size:1rem}.seg.big small{font-size:.72rem;opacity:.7}
 .tappad.jihi{cursor:default}.tappad.jihi .mantra{font-size:1.35rem;min-height:4em;color:var(--ink,inherit);opacity:1}
@@ -434,7 +438,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v57', APP_UPDATED = '2026/11/26';
+const APP_VERSION = 'v61', APP_UPDATED = '2026/11/30';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -451,7 +455,7 @@ const MOODS = ['ぐったり','いまいち','ふつう','まずまず','いい�
 const BASE_HABITS = [ {id:'b-meal', name:'食事'}, {id:'b-sleep', name:'睡眠'}, {id:'b-move', name:'運動'}, {id:'b-focus', name:'OBL'} ];
 const habitsOrdered = () => { const ord = BASE_HABITS.map(b => b.id); return S.habits.slice().sort((a,b) => { const i = ord.indexOf(a.id), j = ord.indexOf(b.id); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); };
 const SUB_HABITS = [ {id:'s-rel', name:'親密な人間関係'}, {id:'s-nat', name:'自然'}, {id:'s-mind', name:'メンタル'} ];
-const AREAS = [['b-meal','食事'],['b-sleep','睡眠'],['b-move','運動'],['b-focus','OBL'],['s-rel','人間関係'],['s-nat','自然'],['s-mind','メンタル']];
+const AREAS = [['b-meal','食事'],['b-sleep','睡眠'],['b-move','運動'],['b-focus','OBL']];
 let subOpen = false;
 function lastDone(id, dt){ for (let i = 0; i < 120; i++){ const k = ymd(addDays(new Date(dt+'T12:00'), -i)); if (habitMark(k, id) === 'o') return i; } return null; }
 function monthCount(id, dt){ const pre = dt.slice(0,7); return Object.keys(S.days || {}).filter(k => k.startsWith(pre) && k <= dt && habitMark(k, id) === 'o').length; }
@@ -628,19 +632,13 @@ function viewTonight(){
     </section>
 
     <section class="panel" aria-labelledby="s2">
-      <div class="step"><span class="n">2</span><h2 id="s2">ジャーナリング</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
-      <span class="small muted">今日の調子</span>
-      <div class="mood" role="group" aria-label="今日の調子">
-        ${MOODS.map((m,i)=>`<button class="chip" data-mood="${i+1}" aria-pressed="${d.mood===i+1}">${m}</button>`).join('')}
-      </div>
-      <label class="f">今日やったこと・わかったこと<textarea id="j-did" placeholder="例：見積の進め方を部長に相談した。先に結論を言うと話が早い">${esc(learnText(d.learnId) || d.did)}</textarea></label>
-      <label class="f">失敗して学んだこと<textarea id="j-fail" placeholder="例：確認を後回しにして手戻り。送る前に数字だけは見直す">${esc(learnText(d.failId))}</textarea></label>
-      <label class="f">やりたかったけど、できなかったこと<textarea id="j-undone" placeholder="例：英語の勉強。帰りが遅くなった">${esc(d.undone)}</textarea></label>
-      <label class="f">次の一歩<input type="text" id="j-next" placeholder="例：朝、席に着いたら最初に見積を送る" value="${esc(d.next)}"></label>
+      <div class="step"><span class="n">2</span><h2 id="s2">一日の振り返り</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
+      ${journalForm(d)}
       <div class="row">
-        <button class="btn primary" id="jsave" style="flex:1">ジャーナリングを保存</button>
+        <button class="btn primary" id="jsave" style="flex:1">振り返りを保存</button>
         <button class="btn" id="jtrans">英語にする</button>
       </div>
+      <button class="linkbtn" id="jcal" style="align-self:flex-start">カレンダーの2分日記の形でコピー</button>
       <div id="en-box">${enBlock(d)}</div>
       ${doneJ?`<button class="linkbtn" id="jmove" style="align-self:flex-start">${pendingMove?'もう一度押すと、昨日の分に移して空欄にします':'これは昨日の記入？ → 昨日の分に移して新しく書く'}</button>`:''}
     </section>
@@ -654,7 +652,8 @@ function viewTonight(){
           <span class="name">${esc(h.name)}${areaNote(trackDate(), h.id)}</span>
           ${oxButtons('data-habit', h.id, habitMark(trackDate(), h.id))}
         </div>`).join('') || '<p class="muted small">習慣タブで追加できます。</p>'}</div>
-      ${subPanel(trackDate())}
+      ${(() => { const on = habitMark(trackDate(), 'x-ew') === 'o'; return `<div class="habit"><span class="name">エクスプレッシブ・ライティング<span class="wwhen">手書きで書いたらチェック</span></span><button class="chip ${on ? 'on' : ''}" data-ew aria-pressed="${on}">${on ? '✓ 書いた' : '書いた'}</button></div>`; })()}
+      ${weekFor(trackDate()).tasks.length ? `<div class="subhab"><div class="subh"><b>ウィークリータスク</b></div>${todayWeeklyRows()}</div>` : ''}
       <div class="row" style="justify-content:flex-end"><button class="linkbtn" id="wk-go">${weekFor(trackDate()).tasks.length ? 'ウィークリータスクを変える' : 'ウィークリータスクを決める'}</button></div>
     </section>
   </div>`;
@@ -672,11 +671,7 @@ function viewTonight(){
   const ag = document.getElementById('adv-go'); if (ag) ag.onclick = () => adviceAction && adviceAction();
 
   if (timer.running) tick();
-  view.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
-    view.querySelectorAll('[data-mood]').forEach(x => x.setAttribute('aria-pressed', x===b));
-    view.dataset.mood = b.dataset.mood;
-  });
-  view.dataset.mood = d.mood || '';
+  bindJournalForm();
   document.getElementById('jsave').onclick = saveJournal;
   document.getElementById('jtrans').onclick = translateJournal;
   const mv = document.getElementById('jmove');
@@ -688,6 +683,8 @@ function viewTonight(){
   view.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { const dt = trackDate(), id = b.dataset.sub; setHabitMark(dt, id, habitMark(dt, id) === 'o' ? '' : 'o'); subOpen = true; viewTonight(); });
   const wg = document.getElementById('wk-go'); if (wg) wg.onclick = () => { wkView = 'cur'; go('habits'); };
   bindWake(viewTonight);
+  bindTodayWeekly();
+  const ew = view.querySelector('[data-ew]'); if (ew) ew.onclick = () => { const dt = trackDate(); setHabitMark(dt, 'x-ew', habitMark(dt, 'x-ew') === 'o' ? '' : 'o'); viewTonight(); };
   view.querySelectorAll('[data-dw]').forEach(b => b.onclick = () => { adjustDayWander(trackDate(), +b.dataset.dw); viewTonight(); });
   if (timer.running) runPhase(0);
 }
@@ -1055,8 +1052,69 @@ function readForm(){
   };
 }
 
+/* ---------- journal form (2分日記の形) ---------- */
+const FEEL_SLOTS = [['m','朝の気分','例：5:58 不安。動画の出来を見るのが怖い'],['n','昼の気分','例：13:34 だるい。久々によく眠れた'],['e','夜の気分','例：22:37 もやもや。上司との距離を感じた']];
+const WD_FIELDS = [['work','今日の出来事（職場・仕事）','例：ずっとサポートに回った。挨拶が始まり個人プレーをやめた'],['try','新たにトライしたこと','例：Googleコンテストに、だめもとで応募してみた'],['mind','心に残ったこと（学びに残ります）','例：人からのストレスを乗り越えた経験は、作業を覚える以上に大きいかも']];
+const WE_FIELDS = [['review','振り返り','例：睡眠は23時就寝で安定。仕事のミスは事前確認で減った'],['vac','バカンス思考（畏敬・リフレッシュ）','例：海まで歩いて、空の広さにぼーっとした']];
+const TOPICS = {
+  tgt:{ name:'スリー・グッド・シングス', q:'今日よかったこと3つと、それが起きた理由', ph:'例：①事前確認でミスを防げた（エクセルを先に開いたから）②…' },
+  thx:{ name:'感謝', q:'今日、誰に・何を「ありがとう」と思った？', ph:'例：はやとさん。段取りを先回りして手伝ってくれた' },
+  third:{ name:'3人称の振り返り', q:'自分を「彼」と呼んで、今日を外から書く', ph:'例：彼は今日、上司との距離を気にしていた。でも作業は最後までやりきった' },
+  job:{ name:'ジョブクラフティング', q:'仕事のやり方・人との関わり・意味づけを、1つ自分流に変えるなら？', ph:'例：挨拶のあとに一言だけ質問してみる。サポートも「段取りを覚える場」と考える' },
+  scl:{ name:'セルフコンパッション・レター', q:'親友に声をかけるつもりで、今週の自分に手紙を書く', ph:'例：ミスが続いて落ち込んだね。それでも毎日確認を続けたのは本当にえらい' },
+  ra:{ name:'ラディカル・アクセプタンス', q:'今週のことを「変えられること」と「変えられないこと」に分ける', ph:'例：変えられない…職場の冗談の空気／変えられる…事前確認、自分からの一言' },
+  val:{ name:'価値観チェック', q:'今週、自分の価値観（平安・現在・開放性）に沿えた行動は？ ずれた行動は？', ph:'例：平安…23時に寝られた／ずれた…ウィスキーを飲みすぎた' },
+  bps:{ name:'ベスト・ポッシブル・セルフ', q:'1年後、すべてうまくいっている自分の一日を書く', ph:'例：朝は瞑想してから出勤。職場では…' }
+};
+const WD_TOPICS = ['job','tgt','third','thx','tgt'], WE_TOPICS = [['val','ra'],['bps','scl']];
+function topicOf(d){
+  const b = base(), wd = b.getDay(), grp = isWeekend(d) ? WE_TOPICS.flat() : WD_TOPICS;
+  if (d && d.topic && grp.includes(d.topic)) return d.topic;
+  if (isWeekend(d)){ const odd = Math.floor(b.getTime() / 6048e5) % 2; return WE_TOPICS[wd === 6 ? 0 : 1][odd]; }
+  return WD_TOPICS[(wd + 6) % 7] || 'tgt';
+}
+const isWeekend = d => d && d.dayType ? d.dayType === 'off' : [0,6].includes(base().getDay());
+const scoreToMood = v => v == null ? 0 : v >= 80 ? 5 : v >= 60 ? 4 : v >= 40 ? 3 : v >= 20 ? 2 : 1;
+function journalForm(d){
+  const fm = d.feelNotes || {}, off = isWeekend(d), val = k => k === 'mind' ? (learnText(d.learnId) || d.mind || '') : (d[k] || '');
+  const ta = ([k, l, ph]) => `<label class="f">${l}<textarea id="j-${k}" placeholder="${ph}">${esc(val(k))}</textarea></label>`;
+  return `<div class="jtop">
+      <label class="f jscore">点数<span class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" inputmode="numeric" id="j-score" placeholder="60" value="${d.score == null ? '' : d.score}"><span>点</span></span></label>
+      <label class="f" style="flex:1">今日のタイトル<span class="row" style="gap:2px;flex-wrap:nowrap"><span>「</span><input type="text" id="j-title" placeholder="例：内外エレ修行終わり" value="${esc(d.title || '')}"><span>」</span></span></label>
+    </div>
+    ${WD_FIELDS.map(ta).join('')}
+    <label class="f">次の一歩<input type="text" id="j-next" placeholder="例：もし席に着いたら、最初に事前確認のエクセルを開く" value="${esc(d.next || '')}"></label>
+    <div class="seg" role="group" aria-label="平日か休日か" style="align-self:flex-start"><button data-dt="on" aria-pressed="${!off}">平日</button><button data-dt="off" aria-pressed="${off}">休日</button></div>
+    ${(() => { const tk = topicOf(d), tp = TOPICS[tk], grp = off ? WE_TOPICS.flat() : [...new Set(WD_TOPICS)];
+      return `<div class="topic"><div class="jsub"><b>今日のお題</b><span class="small muted">${tp.name}</span></div>
+        <label class="f">${tp.q}<textarea id="j-topic" data-tk="${tk}" placeholder="${tp.ph}">${esc((d.topics || {})[tk] || '')}</textarea></label>
+        <div class="row" role="group" aria-label="お題を変える">${grp.map(k => `<button type="button" class="chip sm" data-topic="${k}" aria-pressed="${k===tk}">${TOPICS[k].name}</button>`).join('')}</div></div>`; })()}
+    ${off ? `<div class="jsub"><b>休日</b></div>${WE_FIELDS.slice(0,1).map(ta).join('')}
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="small" style="font-weight:500">次週のウィークリータスク</span><button type="button" class="btn small" id="j-nextwk">${((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks.length ? '決めた内容を見る' : '習慣タブで決める'}</button></div>
+    ${WE_FIELDS.slice(1).map(ta).join('')}` : ''}`;
+}
+function bindJournalForm(){
+  view.querySelectorAll('[data-stamp]').forEach(b => b.onclick = () => {
+    const t = document.getElementById('j-f' + b.dataset.stamp), n = new Date(), st = `${n.getHours()}:${pad(n.getMinutes())}\n`;
+    t.value = t.value ? t.value.replace(/\s*$/, '') + '\n\n' + st : st; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  });
+  view.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => { saveJournal(true); const d = day(TODAY); d.topic = b.dataset.topic; save(); viewTonight(); });
+  view.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { saveJournal(true); day(TODAY).dayType = b.dataset.dt; save(); viewTonight(); });
+  const nw = document.getElementById('j-nextwk'); if (nw) nw.onclick = () => { saveJournal(true); wkView = 'next'; go('habits'); };
+  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); try { await navigator.clipboard.writeText(calendarText(day(TODAY))); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
+}
+function calendarText(d){
+  const fm = d.feelNotes || {}, off = isWeekend(d), L = [];
+  L.push(`2分日記　${d.score == null ? '' : d.score}点「${d.title || ''}」`, '');
+  const add = (l, v) => { L.push(l); if (v) L.push(v); L.push(''); };
+  L.push('●一日の振り返り'); add('今日の出来事（職場・仕事）', d.work); add('新たにトライしたこと', d.try); add('心に残ったこと', learnText(d.learnId) || d.mind); add('次の一歩', d.next);
+  Object.entries(d.topics || {}).forEach(([k, v]) => add(`お題：${(TOPICS[k] || {}).name || ''}`, v));
+  if (off){ L.push('●休日'); add('振り返り', d.review); add('次週のウィークリータスク', (((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks).map(t => t.name).join('、')); add('バカンス思考（畏敬、リフレッシュ）', d.vac); }
+  return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 /* ---------- English ---------- */
-const EN_ROWS = [ ['did','WHAT I DID / LEARNED'], ['fail','LEARNED FROM A MISTAKE'], ['undone',"WANTED TO DO BUT COULDN'T"], ['next','NEXT STEP'] ];
+const EN_ROWS = [ ['title','TITLE OF THE DAY'], ['why','WHY THIS SCORE'], ['work','AT WORK'], ['try','SOMETHING NEW I TRIED'], ['topicText','TODAY\'S PROMPT'], ['mind','WHAT STAYED WITH ME'], ['review','WEEKLY REVIEW'], ['vac','REFRESH / AWE'], ['next','NEXT STEP'], ['did','WHAT I DID / LEARNED'], ['fail','LEARNED FROM A MISTAKE'], ['undone',"WANTED TO DO BUT COULDN'T"] ];
 function learnText(id){ return id ? ((S.learns.find(l => l.id === id) || {}).text || '') : ''; }
 function enBlock(d){
   if (!d || !d.en) return '';
@@ -1084,19 +1142,22 @@ async function toEnglish(text){
 }
 function readForm(){
   const v = id => (document.getElementById(id)?.value || '').trim();
-  return { mood: +view.dataset.mood || 0, did: v('j-did'), fail: v('j-fail'), undone: v('j-undone'), next: v('j-next') };
+  const sc = v('j-score').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[−ー－]/g, '-'), n = parseInt(sc, 10);
+  const tp = document.getElementById('j-topic');
+  const o = { score: isNaN(n) ? null : n, title: v('j-title'), next: v('j-next'), topic: tp ? tp.dataset.tk : null, topicText: v('j-topic') };
+  ['work','try','mind','review','vac'].forEach(k => { if (document.getElementById('j-' + k)) o[k] = v('j-' + k); });
+  return o;
 }
 async function translateJournal(){
-  const f = readForm(), keys = ['did','fail','undone','next'].filter(k => f[k]);
-  if (!keys.length){ toast('先にジャーナリングを書いてください'); return; }
+  const f = readForm(), keys = ['title','work','try','mind','topicText','review','vac','next'].filter(k => f[k]);
+  if (!keys.length){ toast('先に振り返りを書いてください'); return; }
   const btn = document.getElementById('jtrans'); btn.disabled = true; btn.textContent = '変換中…';
   try {
     const res = await Promise.all(keys.map(k => toEnglish(f[k])));
     const out = {}; keys.forEach((k,i) => out[k] = res[i]);
     saveJournal(true);
     const d = day(TODAY); d.en = out;
-    const l1 = S.learns.find(x => x.id === d.learnId); if (l1) l1.en = out.did || '';
-    const l2 = S.learns.find(x => x.id === d.failId); if (l2) l2.en = out.fail || '';
+    const l1 = S.learns.find(x => x.id === d.learnId); if (l1) l1.en = out.mind || '';
     save(); viewTonight(); toast('英語にしました');
   } catch(e){
     btn.disabled = false; btn.textContent = '英語にする';
@@ -1107,7 +1168,7 @@ async function translateJournal(){
 }
 
 /* ---------- save / move ---------- */
-const JFIELDS = ['mood','did','undone','next','en','learnId','failId','savedAt','good','why','goods','feels','ifWhen','ifDo','todo','qa','kind'];
+const JFIELDS = ['score','title','feelNotes','topic','topics','topicText','work','try','mind','review','vac','dayType','mood','did','undone','next','en','learnId','failId','savedAt','good','why','goods','feels','ifWhen','ifDo','todo','qa','kind'];
 const isEmpty = v => v == null || v === '' || v === 0 || (Array.isArray(v) && !v.some(Boolean));
 let pendingMove = false;
 function moveToYesterday(){
@@ -1127,14 +1188,16 @@ function upsertLearn(d, field, text, kind){
 }
 function saveJournal(silent){
   const d = day(TODAY), f = readForm();
-  d.mood = f.mood; d.undone = f.undone; d.next = f.next; delete d.did;
-  upsertLearn(d, 'learnId', f.did, 'did');
-  upsertLearn(d, 'failId', f.fail, 'fail');
-  d.journal = !!(d.mood || f.did || f.fail || f.undone || f.next);
+  if (!document.getElementById('j-title')) return;
+  d.score = f.score; d.mood = scoreToMood(f.score); d.title = f.title; d.next = f.next;
+  if (f.topic){ d.topics = d.topics || {}; if (f.topicText) d.topics[f.topic] = f.topicText; else delete d.topics[f.topic]; d.topic = f.topic; d.topicText = Object.entries(d.topics).map(([k, v]) => `【${(TOPICS[k] || {}).name}】${v}`).join('\n'); }
+  ['work','try','review','vac'].forEach(k => { if (k in f) d[k] = f[k]; });
+  if ('mind' in f){ upsertLearn(d, 'learnId', f.mind, 'did'); delete d.mind; }
+  d.journal = !!(f.score != null || f.title || f.next || f.topicText || ['work','try','mind','review','vac'].some(k => f[k]) || learnText(d.learnId) || learnText(d.failId) || d.undone);
   d.savedAt = Date.now();
   save();
   if (silent === true) return;
-  toast('ジャーナリングを保存しました'); viewTonight();
+  toast('振り返りを保存しました'); viewTonight();
 }
 
 /* ---------- advisor ---------- */
@@ -1156,7 +1219,7 @@ function adviceFor(){
   } else if (dow === 0){
     const wd = weekDays(weekKey()), c = { o:0, t:0, x:0 };
     cw.tasks.filter(t => t.area).forEach(t => wd.forEach(dd => { const m = habitMark(dd, t.area); if (c[m] != null) c[m]++; }));
-    text = cw.tasks.length ? `今週、タスクをつけた習慣は ○${c.o} △${c.t} ×${c.x}。続いた理由と、続かなかった理由を1つずつジャーナリングに書いてみましょう。` : '今週を軽くふりかえり、来週ためしたいことを1つ決めましょう。';
+    text = cw.tasks.length ? `今週、タスクをつけた習慣は ○${c.o} △${c.t} ×${c.x}。続いた理由と、続かなかった理由を1つずつ一日の振り返りに書いてみましょう。` : '今週を軽くふりかえり、来週ためしたいことを1つ決めましょう。';
     if (!nextN) action = toNext;
   } else if (!cw.tasks.length){
     text = dow === 1 ? '新しい週です。ウィークリータスクを1つだけ選んで始めましょう。' : 'ウィークリータスクがまだです。1つだけでも選ぶと、毎日の成長トラッキングで手応えが見えます。';
@@ -1239,8 +1302,6 @@ function viewHabits(){
         <button class="btn primary" style="flex:none">追加</button>
       </form>
     </section>
-    <h3 style="margin-top:4px">サブカテゴリー<span class="small muted" style="font-weight:400;margin-left:8px">毎日でなくてOK</span></h3>
-    <section class="panel"><div>${SUB_HABITS.map(h => { const l = lastDone(h.id, TODAY); return `<div class="habit"><span class="name">${h.name}</span><span class="small mono">今月 ${monthCount(h.id, TODAY)}回・${l == null ? '記録なし' : l === 0 ? '今日' : `${l}日前`}</span></div>`; }).join('')}</div></section>
     <p class="muted small">基本の4つ（食事・睡眠・運動・OBL）で十分です。増やすときは「2分でできること」から1つずつ。</p>
   </div>`;
   bindWeekly(viewHabits);
@@ -1338,7 +1399,7 @@ function addWeekTask(name, cid, w){
   w.tasks.push({ id:'w'+Date.now()+Math.floor(Math.random()*1000), cid:cid||null, name, when:'', marks:{}, area: guessArea(cid) });
   save(); return true;
 }
-const guessArea = cid => { const c = cid && CAT_BY_ID[cid] && CAT_BY_ID[cid].cat; return c === '睡眠' ? 'b-sleep' : c === '腸・食事' ? 'b-meal' : c === '自然' ? 's-nat' : c === 'つながり' ? 's-rel' : null; };
+const guessArea = cid => { const c = cid && CAT_BY_ID[cid] && CAT_BY_ID[cid].cat; return c === '睡眠' ? 'b-sleep' : c === '腸・食事' ? 'b-meal' : null; };
 function cycleMark(task, date){
   const m = nextMark(task.marks[date] || '');
   if (m) task.marks[date] = m; else delete task.marks[date];
@@ -1347,32 +1408,25 @@ function cycleMark(task, date){
 function setMark(task, date, v){ if (task.marks[date] === v) delete task.marks[date]; else task.marks[date] = v; save(); }
 function fmtMD(key){ const d = new Date(key+'T12:00'); return `${d.getMonth()+1}/${d.getDate()}`; }
 
+const slotArea = {};
 function weeklyPanel(){
   const key = viewKey(), w = weekOf(key), days = weekDays(key);
   const prevKey = ymd(addDays(new Date(key+'T12:00'), -7)), prev = S.weeks && S.weeks[prevKey];
+  const slots = [0, 1].map(i => w.tasks[i] || null);
   return `
-    <section class="panel ${picking?'editing':''}" aria-labelledby="wk">
-      <div class="row" style="justify-content:space-between">
-        <div><h3 id="wk">ウィークリータスク</h3><span class="small muted mono">${fmtMD(key)}（月）〜${fmtMD(days[6])}（日）</span>
-          <div class="seg" role="group" aria-label="週"><button data-wv="cur" aria-pressed="${wkView==='cur'}">今週</button><button data-wv="next" aria-pressed="${wkView==='next'}">来週</button></div></div>
-        <button class="btn ${picking || !w.tasks.length ? 'primary' : 'ghost'}" id="wk-pick">${picking ? '決定して閉じる' : w.tasks.length ? 'タスクを変更する' : 'タスクを選ぶ'}</button>
+    <section class="panel" aria-labelledby="wk">
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div><h3 id="wk">ウィークリータスク</h3><span class="small muted mono">${fmtMD(key)}（月）〜${fmtMD(days[6])}（日）</span></div>
+        <div class="seg" role="group" aria-label="週"><button data-wv="cur" aria-pressed="${wkView==='cur'}">今週</button><button data-wv="next" aria-pressed="${wkView==='next'}">来週</button></div>
       </div>
-      <div class="wkstate ${picking ? 'edit' : w.tasks.length ? 'done' : 'none'}">${
-        picking ? `<b>選んでいる途中</b><span>下のリストで「追加」を押して選びます（${w.tasks.length}/${weekMax()}）。終わったら「決定して閉じる」。</span>`
-        : w.tasks.length ? `<b>✓ 決定済み（${w.tasks.length}つ）</b><span>このタスクで${wkView==='next'?'来週':'今週'}を進めます。変えたいときは「タスクを変更する」。</span>`
-        : `<b>まだ決めていません</b><span>「タスクを選ぶ」から${weekMax()}つまで選べます。まずは1つで十分です。</span>`}</div>
-      <p class="hint">タスクは食事・睡眠・運動の「中身」です。タスク自体の評価はつけず、成長トラッキングの食事・睡眠・運動の○△×で見ます。タスクがない週も、○△×はいつもどおりつけます。</p>
-      ${w.tasks.length ? w.tasks.map(t => {
-        return `<div class="wtask">
-          <div class="hhead"><span class="name">${esc(t.name)}</span></div>
-          <div class="row arearow"><span class="small muted">どの習慣の中身？</span><div class="seg" role="group" aria-label="どの習慣の中身か">${AREAS.concat([['','なし']]).map(([k,l]) => `<button data-warea="${t.id}" data-a="${k}" aria-pressed="${(t.area||'')===k}">${l}</button>`).join('')}</div></div>
-          <label class="whenrow"><span>もし</span><input type="text" data-when="${t.id}" placeholder="例：昼休みに外へ出たら" value="${esc(t.when)}"></label>
-          <div class="row" style="justify-content:flex-end"><button class="linkbtn" data-wdel="${t.id}">${pendingDelete===t.id?'もう一度押すと外す':'ウィークリータスクから外す'}</button></div>
-        </div>`; }).join('')
-      : `<div class="empty"><p>迷ったら「知識」タブの★印の項目から選ぶのがおすすめです。</p>
-          ${prev && prev.tasks.length ? `<button class="btn" id="wk-carry">${wkView==='next'?'今週':'先週'}のタスクを引き継ぐ（${prev.tasks.length}つ）</button>` : ''}</div>`}
-    </section>
-    ${picking ? pickerPanel(w) : ''}`;
+      ${slots.map((t, i) => { const area = t ? (t.area || '') : (slotArea[key+i] ?? ['b-sleep','b-move'][i]), cnt = v => t ? days.filter(dd => (t.marks||{})[dd] === v).length : 0;
+        return `<div class="wslot">
+          <select data-sarea="${i}" aria-label="タスク${i+1}の習慣">${AREAS.concat([['','なし']]).map(([k,l]) => `<option value="${k}" ${area===k?'selected':''}>${l}</option>`).join('')}</select>
+          <input type="text" data-sname="${i}" placeholder="${['例：23時に寝る','例：HIIT 5分'][i]}" value="${t ? esc(t.name) : ''}" maxlength="40" aria-label="タスク${i+1}">
+          ${t ? `<span class="small mono muted">○${cnt('o')} △${cnt('t')} ×${cnt('x')}</span>` : ''}
+        </div>`; }).join('')}
+      ${!w.tasks.length && prev && prev.tasks.length ? `<button class="linkbtn" id="wk-carry" style="align-self:flex-start">${wkView==='next'?'今週':'先週'}と同じにする（${prev.tasks.map(t => esc(t.name)).join('、')}）</button>` : ''}
+    </section>`;
 }
 function pickerPanel(w){
   const chosen = new Set(w.tasks.map(t => t.cid).filter(Boolean)), stars = catStars();
@@ -1396,6 +1450,16 @@ function pickerPanel(w){
 }
 function bindWeekly(rerender){
   const w = viewWeek(), find = id => w.tasks.find(t => t.id === id);
+  view.querySelectorAll('[data-sname]').forEach(inp => inp.onchange = () => {
+    const i = +inp.dataset.sname, t = w.tasks[i], v = inp.value.trim(), sel = view.querySelector(`[data-sarea="${i}"]`);
+    if (t){ if (v){ t.name = v; toast('タスクを更新しました'); } else { w.tasks.splice(i, 1); toast('タスクを外しました'); } save(); rerender(); return; }
+    if (!v) return;
+    if (addWeekTask(v, null, w)){ w.tasks[w.tasks.length - 1].area = sel.value || null; save(); toast('タスクを決めました'); rerender(); }
+  });
+  view.querySelectorAll('[data-sarea]').forEach(sel => sel.onchange = () => {
+    const i = +sel.dataset.sarea, t = w.tasks[i];
+    if (t){ t.area = sel.value || null; save(); toast('習慣を変えました'); } else slotArea[viewKey()+i] = sel.value;
+  });
   view.querySelectorAll('[data-wv]').forEach(b => b.onclick = () => { wkView = b.dataset.wv; pendingDelete = null; rerender(); });
   const pk = document.getElementById('wk-pick'); if (pk) pk.onclick = () => { picking = !picking; if (!picking) toast(w.tasks.length ? `ウィークリータスクを決定しました（${w.tasks.length}つ）` : 'リストを閉じました'); rerender(); };
   const wd = document.getElementById('wk-done'); if (wd) wd.onclick = () => { picking = false; toast(w.tasks.length ? `ウィークリータスクを決定しました（${w.tasks.length}つ）` : 'リストを閉じました'); rerender(); window.scrollTo(0,0); };
@@ -1429,7 +1493,7 @@ function todayWeeklyRows(){
   const dt = trackDate(), w = weekFor(dt);
   if (!w.tasks.length) return `<p class="muted small">ウィークリータスクは「習慣」タブで選べます。</p>`;
   return w.tasks.map(t => { const m = t.marks[dt]||''; return `<div class="habit">
-      <span class="name">${t.area ? `<span class="atag">${AREA_NAME[t.area]}</span>` : ''}${esc(t.name)}${t.when?`<span class="wwhen">もし${esc(t.when)}</span>`:''}</span>
+      <span class="name">${t.area ? `<span class="atag">${AREA_NAME[t.area]}</span>` : ''}【${esc(t.name)}】${t.when?`<span class="wwhen">もし${esc(t.when)}</span>`:''}</span>
       ${oxButtons('data-ox', t.id, m)}
     </div>`; }).join('');
 }
@@ -1589,7 +1653,7 @@ function viewLife(){
       <div class="stat"><div class="v">${S.learns.length}<small>件</small></div><div class="k">積み上げた学び</div></div>
     </div>
     <section class="panel">
-      <div class="row" style="justify-content:space-between"><h3>直近12週</h3><span class="small muted">瞑想・ジャーナリング・習慣</span></div>
+      <div class="row" style="justify-content:space-between"><h3>直近12週</h3><span class="small muted">瞑想・振り返り・習慣</span></div>
       <div class="heat-wrap"><div class="heat">${cells}</div></div>
       <div class="legend">少<i style="background:var(--heat0)"></i><i style="background:color-mix(in srgb,var(--accent) 30%,var(--heat0))"></i><i style="background:color-mix(in srgb,var(--accent) 62%,var(--heat0))"></i><i style="background:var(--accent)"></i>多</div>
     </section>
@@ -1605,7 +1669,7 @@ function viewLife(){
         <path d="${path}" fill="none" stroke="var(--moon)" stroke-width="1.8" stroke-linejoin="round"/>
         <circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="var(--accent)"/>
         <text x="${L}" y="${H-2}">30日前</text><text x="${W-18}" y="${H-2}">今日</text>
-      </svg>` : '<p class="muted small">ジャーナリングで調子を選ぶと、ここに波が描かれます。</p>'}
+      </svg>` : '<p class="muted small">一日の振り返りで点数をつけると、ここに波が描かれます。</p>'}
     </section>
     <section class="panel">
       <h3>設定</h3>
@@ -1666,7 +1730,9 @@ function habitYearPanel(){
   const dim = m => new Date(y, m + 1, 0).getDate();
   const MEDY = [{ id:'med-m', name:'朝の瞑想', mk: k => medDone(k,'morning') ? 'o' : '' }, { id:'med-n', name:'夜の瞑想', mk: k => medDone(k,'night') ? 'o' : '' }];
   const SUBY = SUB_HABITS.map(h => ({ id:h.id, name:h.name, mk: k => habitMark(k, h.id) === 'o' ? 'o' : '' }));
-  const tables = BASE_HABITS.concat(MEDY, SUBY).map(bh => {
+  const WKY = [{ id:'wk', name:'ウィークリータスク', ox:true, mk: k => { const w = (S.weeks || {})[weekKey(new Date(k+'T12:00'))], ms = w ? w.tasks.map(t => (t.marks || {})[k]).filter(Boolean) : []; return ['o','t','x'].find(v => ms.includes(v)) || ''; } }];
+  const EWY = [{ id:'x-ew', name:'エクスプレッシブ・ライティング', mk: k => habitMark(k, 'x-ew') === 'o' ? 'o' : '' }];
+  const tables = BASE_HABITS.concat(WKY, EWY, MEDY).map(bh => {
     const h = S.habits.find(x => x.id === bh.id) || bh;
     const tot = { o:0, t:0, x:0, r:0 }, mo = Array(12).fill(0);
     let rows = '';
@@ -1681,7 +1747,7 @@ function habitYearPanel(){
       rows += `<tr><th>${d}</th>${tds}</tr>`;
     }
     return `<div class="ytab">
-      <div class="ytab-h"><b>${esc(h.name)}</b><span class="mono">${bh.mk ? `${tot.o}回` : `○${tot.o}${bh.id === 'b-focus' && !tot.t ? '' : ` △${tot.t}`} ×${tot.x}${bh.id === 'b-focus' ? ` 休${tot.r}` : ''}`}</span></div>
+      <div class="ytab-h"><b>${esc(h.name)}</b><span class="mono">${bh.mk && !bh.ox ? `${tot.o}回` : `○${tot.o}${bh.id === 'b-focus' && !tot.t ? '' : ` △${tot.t}`} ×${tot.x}${bh.id === 'b-focus' ? ` 休${tot.r}` : ''}`}</span></div>
       <table><thead><tr><th>日</th>${[...Array(12)].map((_,m) => `<th>${m+1}月</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><th>○△</th>${mo.map(v => `<td>${v || ''}</td>`).join('')}</tr></tfoot></table>
