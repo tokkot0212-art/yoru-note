@@ -103,6 +103,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:
 .jtop{display:flex;gap:10px;align-items:flex-end}.jscore input{width:5em;text-align:right}.jtop input{min-width:0}
 .sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sbox{display:flex;flex-direction:column;align-items:center;gap:2px}.sbox .sbtn{width:100%}
 .erow{display:grid;grid-template-columns:6.5em 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:.9rem}.erow b.pos{color:var(--good)}.erow b.neg{color:var(--accent)}
+.joblft{font-size:.95rem}.joblft b{font-size:2rem;margin:0 2px;color:var(--accent)}
+.jobcp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.jobcp .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:.85rem}.jobcp .btn.on{background:var(--good);border-color:var(--good);color:var(--bg)}.jobcp .btn.on span{color:var(--bg)}
+.jobgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.jday{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted)}.jday.today{color:var(--accent);font-weight:700}
+.jcells{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%}.jcells i{height:12px;border-radius:3px;border:1px solid var(--line)}.jcells i.on{background:var(--good);border-color:var(--good)}.jcells i.off{background:var(--line)}
 .policy{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:.9rem}.policy ul{margin:0;padding-left:1.2em;color:var(--muted)}
 .eh{display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}.nowtag{margin-left:auto;font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
 .eslot{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.eslot.cur .eh b{color:var(--accent)}.eh{display:flex;gap:10px;align-items:baseline}.eh b{font-size:1rem}
@@ -286,7 +290,7 @@ button:disabled{opacity:.45;cursor:default}
 .bpreset{margin-bottom:8px}
 .setblock{display:flex;flex-direction:column;gap:8px;padding-block:6px}
 .setblock > span{font-size:.9rem}
-.today{display:flex;flex-direction:column;gap:16px}
+.today{display:flex;flex-direction:column;gap:16px}.tcol{display:contents}
 .tappad{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;min-height:320px;height:calc(100dvh - 250px);border-radius:24px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;padding:16px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;position:relative;overflow:hidden}
 .tappad:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tappad.hit{animation:padhit .45s ease}
@@ -311,14 +315,16 @@ body.med-on #sample-banner{display:none}
   body{font-size:16px}
   .app{max-width:1180px;padding-inline:28px}
   #view > div{max-width:860px;margin-inline:auto;width:100%}
-  #view > .today{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"adv adv" "med jour" "quick jour" "quick track";gap:20px;align-items:start}
+  #view > .today{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"adv adv";gap:20px;align-items:start}
+  .today .tcol{display:flex;flex-direction:column;gap:20px;min-width:0}
   .today > .advice{grid-area:adv}
   .today > section[aria-labelledby="s1"]{grid-area:med}
   .today > section[aria-labelledby="s2"]{grid-area:jour}
   .today > section[aria-labelledby="sq"]{grid-area:quick}
+  .today > section[aria-labelledby="sj"]{grid-area:job}
   .today > section[aria-labelledby="se"]{grid-area:emo}
   .today > section[aria-labelledby="s3"]{grid-area:track}
-  #view > .today.meditating{grid-template-columns:1fr;grid-template-areas:"med" "quick" "jour" "track"}
+  #view > .today.meditating{grid-template-columns:1fr}
   .today.meditating > .advice{display:none}
   .today.meditating > section[aria-labelledby="s1"]{position:static}
   nav.tabs .inner{max-width:720px}
@@ -448,7 +454,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v69', APP_UPDATED = '2026/11/30';
+const APP_VERSION = 'v70', APP_UPDATED = '2026/12/01';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -620,6 +626,7 @@ function viewTonight(){
   view.innerHTML = `
   <div class="today ${isSimple()?'simple':''} ${timer.running?'meditating':''}">
     ${!isSimple() || [0,6].includes(base().getDay()) ? advicePanel() : ''}
+    <div class="tcol">
     <section class="panel" aria-labelledby="s1">
       <div class="step"><span class="n">1</span><h2 id="s1">セルフコンパッション</h2>${doneMed?`<span class="done-tag">今日 ${d.med}分 済み</span>`:''}</div>
       ${timer.running || pendingSession() || postTrack ? '' : modeSelector()}
@@ -642,6 +649,8 @@ function viewTonight(){
     </section>
 
     ${quickPanel()}
+    ${jobPanel()}
+    </div><div class="tcol">
     <section class="panel" aria-labelledby="s2">
       <div class="step"><span class="n">2</span><h2 id="s2">一日の振り返り</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
       ${journalForm(d)}
@@ -667,6 +676,7 @@ function viewTonight(){
       ${weekFor(trackDate()).tasks.length ? `<div class="subhab"><div class="subh"><b>ウィークリータスク</b></div>${todayWeeklyRows()}</div>` : ''}
       <div class="row" style="justify-content:flex-end"><button class="linkbtn" id="wk-go">${weekFor(trackDate()).tasks.length ? 'ウィークリータスクを変える' : 'ウィークリータスクを決める'}</button></div>
     </section>
+    </div>
   </div>`;
 
   document.body.classList.toggle('med-on', !!timer.running);
@@ -684,6 +694,7 @@ function viewTonight(){
   if (timer.running) tick();
   bindJournalForm();
   bindQuick();
+  bindJob();
   document.getElementById('jsave').onclick = saveJournal;
   document.getElementById('jtrans').onclick = translateJournal;
   const mv = document.getElementById('jmove');
@@ -1138,16 +1149,46 @@ function bindQuick(){
   });
   view.querySelectorAll('[data-ewhy]').forEach(t => t.onchange = () => { const d = day(TODAY), k = t.dataset.ewhy; d.emo = d.emo || {}; const x = d.emo[k] = d.emo[k] || { e:[], why:'' }; x.why = t.value.trim(); save(); toast('保存しました'); });
 }
+/* ---------- 1週間のJOB進行（20区分のカウントダウン） ---------- */
+const JOB_CP = [['10','10時休み'],['12','12時休み'],['15','15時休み'],['1730','17:30定時後']];
+function jobWeek(){
+  const ws = weekKey(new Date(TODAY+'T12:00')), days = weekDays(ws).slice(0, 5);
+  let total = 0, done = 0;
+  days.forEach(dt => { const d = peek(dt) || {}; if (d.jobOff) return; total += 4; done += Object.keys(d.job || {}).length; });
+  return { days, total, done, left: total - done };
+}
+function jobPanel(){
+  if (timer.running) return '';
+  const w = jobWeek(), d = peek(TODAY) || {}, job = d.job || {}, wd = new Date(TODAY+'T12:00').getDay(), isWk = wd >= 1 && wd <= 5;
+  return `<section class="panel" aria-labelledby="sj">
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 id="sj" style="margin:0">今週のJOB</h3>
+      <span class="joblft">残<b class="mono">${w.left}</b><small class="muted">/${w.total}</small></span></div>
+    ${isWk ? (d.jobOff ? `<p class="small muted" style="margin:0">今日は休みにしています。</p>` : `<div class="jobcp">${JOB_CP.map(([k, l]) => `<button class="btn ${job[k] ? 'on' : ''}" data-jcp="${k}" aria-pressed="${!!job[k]}"><b>${l}</b><span class="mono small">${job[k] ? '✓ ' + job[k] : '−'}</span></button>`).join('')}</div>`)
+      : '<p class="small muted" style="margin:0">土日はカウントしません。</p>'}
+    <div class="jobgrid" aria-label="今週の進み">${w.days.map(dt => { const x = peek(dt) || {}, j = x.job || {}, dd = new Date(dt+'T12:00');
+      return `<div class="jday ${dt === TODAY ? 'today' : ''}"><span class="small">${WD[dd.getDay()]}</span><span class="jcells">${JOB_CP.map(([k]) => `<i class="${x.jobOff ? 'off' : j[k] ? 'on' : ''}"></i>`).join('')}</span></div>`; }).join('')}</div>
+    ${isWk ? `<button class="linkbtn" data-joboff style="align-self:flex-end">${d.jobOff ? '休みを取り消す' : '今日は休み（20から4を引く）'}</button>` : ''}
+  </section>`;
+}
+function bindJob(){
+  const rr = () => { const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y); };
+  view.querySelectorAll('[data-jcp]').forEach(b => b.onclick = () => { const d = day(TODAY), k = b.dataset.jcp; d.job = d.job || {};
+    if (d.job[k]) delete d.job[k]; else d.job[k] = hm();
+    save(); const w = jobWeek(); toast(d.job[k] ? `チェックしました。今週の残り ${w.left}` : `取り消しました。今週の残り ${w.left}`); rr(); });
+  const off = view.querySelector('[data-joboff]'); if (off) off.onclick = () => { const d = day(TODAY); d.jobOff = !d.jobOff; save(); rr(); };
+}
 function viewEmo(){
   const recent = [...Array(7)].map((_, i) => ymd(addDays(base(), -i - 1))).filter(dt => emoLines(peek(dt) || {}).length);
   const md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
   view.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
     <div><h2>感情ラベリング</h2><p class="muted small">${md(TODAY)}</p></div>
+    ${jobPanel()}
     ${emoPanel()}
     ${recent.length ? `<section class="panel"><h3>最近の気分</h3>${recent.map(dt => { const em = (peek(dt) || {}).emo || {};
       return `<div class="erow"><span class="mono small">${md(dt)}</span><span>${EMO_ALL.map(([k, l]) => { const x = em[k]; return x && (x.e || []).length ? `<span class="small muted">${l}</span> ${x.e.map(e => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</b>`).join('・')}` : ''; }).filter(Boolean).join('　')}</span></div>`; }).join('')}</section>` : ''}
   </div>`;
   bindQuick();
+  bindJob();
 }
 function emoLines(d){
   const L = [];
@@ -1196,6 +1237,7 @@ function calendarText(d){
   const add = (l, v) => { L.push(l); if (v) L.push(v); L.push(''); };
   const el = emoLines(d); if (el.length){ L.push('●感情ラベリング'); el.forEach(x => { L.push(x); L.push(''); }); }
   if (d.wake || d.bed) { L.push(`起床 ${d.wake || '−'}／就寝 ${d.bed || '−'}`); L.push(''); }
+  if (d.job && Object.keys(d.job).length) { L.push('JOB ' + JOB_CP.filter(([k]) => d.job[k]).map(([k, l]) => `${l} ${d.job[k]}`).join('／') + `（今週の残り ${jobWeek().left}）`); L.push(''); }
   L.push('●一日の振り返り'); add('今日の出来事（職場・仕事）', d.work); add('新たにトライしたこと', d.try); add('心に残ったこと', learnText(d.learnId) || d.mind); add('明日やること', d.next); if (d.obs || d.obsDo) add('障害プランニング', [d.obs && '障害：' + d.obs, d.obsDo && '対策：' + d.obsDo].filter(Boolean).join('\n'));
   Object.entries(d.topics || {}).forEach(([k, v]) => add(`お題：${(TOPICS[k] || {}).name || ''}`, v));
   if (off){ L.push('●休日'); add('振り返り', d.review); add('次週のウィークリータスク', (((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks).map(t => t.name).join('、')); add('バカンス思考（畏敬、リフレッシュ）', d.vac); }
@@ -1881,6 +1923,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v70 今週のJOB（月〜金を20区分にして、休み時間ごとにカウントダウン）</li>
             <li>v68 感情ラベリングを6つのタイミング（朝・8時・10時・12時・15時休憩・夜）に</li>
             <li>v67 「学び」タブを「感情」タブに置き換え</li>
             <li>v66 次の一歩 → 明日やること＆障害プランニング</li>
