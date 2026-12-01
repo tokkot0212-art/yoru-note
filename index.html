@@ -100,7 +100,7 @@ details.mset > *:not(summary){margin-bottom:8px}
 .clock{font-family:var(--mono);font-size:2.4rem;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 
 label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:500}
-.jtop{display:flex;gap:10px;align-items:flex-end}.jscore input{width:5em;text-align:right}.jtop input{min-width:0}
+.jtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:end}.jtop .jscore{flex:none}.jtop .jscore input{width:4.5em;flex:none;text-align:right}.jtop .row{flex-wrap:nowrap}.jtop #j-title{flex:1 1 auto;width:100%;min-width:6em}
 .sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sbox{display:flex;flex-direction:column;align-items:center;gap:2px}.sbox .sbtn{width:100%}
 .erow{display:grid;grid-template-columns:6.5em 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:.9rem}.erow b.pos{color:var(--good)}.erow b.neg{color:var(--accent)}
 .joblft{font-size:.95rem}.joblft b{font-size:2rem;margin:0 2px;color:var(--accent)}
@@ -454,7 +454,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v70', APP_UPDATED = '2026/12/01';
+const APP_VERSION = 'v71', APP_UPDATED = '2026/12/01';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
