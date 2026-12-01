@@ -106,7 +106,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:
 .joblft{font-size:.95rem}.joblft b{font-size:2rem;margin:0 2px;color:var(--accent)}
 .jobcp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.jobcp .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:.85rem}.jobcp .btn.on{background:var(--good);border-color:var(--good);color:var(--bg)}.jobcp .btn.on span{color:var(--bg)}
 .jobgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.jday{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted)}.jday.today{color:var(--accent);font-weight:700}
-.jcells{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%}.jcells i{height:12px;border-radius:3px;border:1px solid var(--line)}.jcells i.on{background:var(--good);border-color:var(--good)}.jcells i.off{background:var(--line)}
+.jcells{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%}.jcells i,.jcells .jc{height:22px;border-radius:4px;border:1px solid var(--line);background:transparent;padding:0;min-width:0;cursor:pointer}.jcells .jc.on{background:var(--good);border-color:var(--good)}.jcells i.on{background:var(--good);border-color:var(--good)}.jcells i.off{background:var(--line)}
 .policy{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:.9rem}.policy ul{margin:0;padding-left:1.2em;color:var(--muted)}
 .eh{display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}.nowtag{margin-left:auto;font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
 .eslot{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.eslot.cur .eh b{color:var(--accent)}.eh{display:flex;gap:10px;align-items:baseline}.eh b{font-size:1rem}
@@ -454,7 +454,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v71', APP_UPDATED = '2026/12/01';
+const APP_VERSION = 'v72', APP_UPDATED = '2026/12/01';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -1166,7 +1166,8 @@ function jobPanel(){
     ${isWk ? (d.jobOff ? `<p class="small muted" style="margin:0">今日は休みにしています。</p>` : `<div class="jobcp">${JOB_CP.map(([k, l]) => `<button class="btn ${job[k] ? 'on' : ''}" data-jcp="${k}" aria-pressed="${!!job[k]}"><b>${l}</b><span class="mono small">${job[k] ? '✓ ' + job[k] : '−'}</span></button>`).join('')}</div>`)
       : '<p class="small muted" style="margin:0">土日はカウントしません。</p>'}
     <div class="jobgrid" aria-label="今週の進み">${w.days.map(dt => { const x = peek(dt) || {}, j = x.job || {}, dd = new Date(dt+'T12:00');
-      return `<div class="jday ${dt === TODAY ? 'today' : ''}"><span class="small">${WD[dd.getDay()]}</span><span class="jcells">${JOB_CP.map(([k]) => `<i class="${x.jobOff ? 'off' : j[k] ? 'on' : ''}"></i>`).join('')}</span></div>`; }).join('')}</div>
+      return `<div class="jday ${dt === TODAY ? 'today' : ''}"><span class="small">${WD[dd.getDay()]}</span><span class="jcells">${JOB_CP.map(([k, l]) => dt > TODAY || x.jobOff ? `<i class="${x.jobOff ? 'off' : ''}"></i>` : `<button type="button" class="jc ${j[k] ? 'on' : ''}" data-jcell="${dt}|${k}" aria-pressed="${!!j[k]}" aria-label="${dd.getMonth()+1}/${dd.getDate()} ${l}"></button>`).join('')}</span></div>`; }).join('')}</div>
+    <p class="small muted" style="margin:0">チェックし忘れたときは、上のマスを押すと付けられます（もう一度押すと外れます）。</p>
     ${isWk ? `<button class="linkbtn" data-joboff style="align-self:flex-end">${d.jobOff ? '休みを取り消す' : '今日は休み（20から4を引く）'}</button>` : ''}
   </section>`;
 }
@@ -1175,6 +1176,9 @@ function bindJob(){
   view.querySelectorAll('[data-jcp]').forEach(b => b.onclick = () => { const d = day(TODAY), k = b.dataset.jcp; d.job = d.job || {};
     if (d.job[k]) delete d.job[k]; else d.job[k] = hm();
     save(); const w = jobWeek(); toast(d.job[k] ? `チェックしました。今週の残り ${w.left}` : `取り消しました。今週の残り ${w.left}`); rr(); });
+  view.querySelectorAll('[data-jcell]').forEach(b => b.onclick = () => { const [dt, k] = b.dataset.jcell.split('|'), d = day(dt); d.job = d.job || {};
+    if (d.job[k]) delete d.job[k]; else d.job[k] = dt === TODAY ? hm() : 'あとで';
+    save(); toast(`今週の残り ${jobWeek().left}`); rr(); });
   const off = view.querySelector('[data-joboff]'); if (off) off.onclick = () => { const d = day(TODAY); d.jobOff = !d.jobOff; save(); rr(); };
 }
 function viewEmo(){
@@ -1923,6 +1927,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v72 JOBのチェック忘れを、週のマスから後で付けられるように</li>
             <li>v70 今週のJOB（月〜金を20区分にして、休み時間ごとにカウントダウン）</li>
             <li>v68 感情ラベリングを6つのタイミング（朝・8時・10時・12時・15時休憩・夜）に</li>
             <li>v67 「学び」タブを「感情」タブに置き換え</li>
