@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="日々のノート">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.webmanifest">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}</style>
 </head>
@@ -107,6 +107,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:
 .jobcp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.jobcp .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:.85rem}.jobcp .btn.on{background:var(--good);border-color:var(--good);color:var(--bg)}.jobcp .btn.on span{color:var(--bg)}
 .jobgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.jday{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted)}.jday.today{color:var(--accent);font-weight:700}
 .jcells{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%}.jcells i,.jcells .jc{height:22px;border-radius:4px;border:1px solid var(--line);background:transparent;padding:0;min-width:0;cursor:pointer}.jcells .jc.on{background:var(--good);border-color:var(--good)}.jcells i.on{background:var(--good);border-color:var(--good)}.jcells i.off{background:var(--line)}
+.wrep{display:flex;flex-direction:column;gap:2px}.wr-row{display:grid;grid-template-columns:7.5em 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:.92rem}.wr-row>span:first-child{color:var(--muted);font-size:.85rem}.wrep b.pos{color:var(--good)}.wrep b.neg{color:var(--accent)}
+.wr-tips{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--surface2)}.wr-tips ul{margin:6px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
+.wrpanel{border-color:var(--accent)}
+.suno{display:flex;flex-direction:column;gap:4px}.suno-box{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);white-space:pre-wrap;font-family:inherit;font-size:.85rem;max-height:220px;overflow:auto}
 .policy{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:.9rem}.policy ul{margin:0;padding-left:1.2em;color:var(--muted)}
 .eh{display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}.nowtag{margin-left:auto;font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
 .eslot{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.eslot.cur .eh b{color:var(--accent)}.eh{display:flex;gap:10px;align-items:baseline}.eh b{font-size:1rem}
@@ -318,6 +322,7 @@ body.med-on #sample-banner{display:none}
   #view > .today{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"adv adv";gap:20px;align-items:start}
   .today .tcol{display:flex;flex-direction:column;gap:20px;min-width:0}
   .today > .advice{grid-area:adv}
+  .today > .wrpanel{grid-column:1 / -1}
   .today > section[aria-labelledby="s1"]{grid-area:med}
   .today > section[aria-labelledby="s2"]{grid-area:jour}
   .today > section[aria-labelledby="sq"]{grid-area:quick}
@@ -454,7 +459,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v72', APP_UPDATED = '2026/12/01';
+const APP_VERSION = 'v76', APP_UPDATED = '2026/12/04';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -626,6 +631,7 @@ function viewTonight(){
   view.innerHTML = `
   <div class="today ${isSimple()?'simple':''} ${timer.running?'meditating':''}">
     ${!isSimple() || [0,6].includes(base().getDay()) ? advicePanel() : ''}
+    ${weekReportPanel()}
     <div class="tcol">
     <section class="panel" aria-labelledby="s1">
       <div class="step"><span class="n">1</span><h2 id="s1">セルフコンパッション</h2>${doneMed?`<span class="done-tag">今日 ${d.med}分 済み</span>`:''}</div>
@@ -648,8 +654,8 @@ function viewTonight(){
       ${mantraVisible() ? `<p class="mantra" id="mantra">${esc(curMantras()[0].text)}</p>` : ''}`}
     </section>
 
-    ${quickPanel()}
     ${jobPanel()}
+    ${sunoPanel()}
     </div><div class="tcol">
     <section class="panel" aria-labelledby="s2">
       <div class="step"><span class="n">2</span><h2 id="s2">一日の振り返り</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
@@ -672,6 +678,7 @@ function viewTonight(){
           <span class="name">${esc(h.name)}${areaNote(trackDate(), h.id)}</span>
           ${oxButtons('data-habit', h.id, habitMark(trackDate(), h.id))}
         </div>`).join('') || '<p class="muted small">習慣タブで追加できます。</p>'}</div>
+      ${(() => { const on = habitMark(trackDate(), 'x-suno') === 'o'; return `<div class="habit"><span class="name">音楽で振り返り<span class="wwhen">Sunoで今日の曲を作ったらチェック（トライ中）</span></span><button class="chip ${on ? 'on' : ''}" data-sunotr aria-pressed="${on}">${on ? '✓ 作った' : '作った'}</button></div>`; })()}
       ${(() => { const on = habitMark(trackDate(), 'x-ew') === 'o'; return `<div class="habit"><span class="name">エクスプレッシブ・ライティング<span class="wwhen">手書きで書いたらチェック</span></span><button class="chip ${on ? 'on' : ''}" data-ew aria-pressed="${on}">${on ? '✓ 書いた' : '書いた'}</button></div>`; })()}
       ${weekFor(trackDate()).tasks.length ? `<div class="subhab"><div class="subh"><b>ウィークリータスク</b></div>${todayWeeklyRows()}</div>` : ''}
       <div class="row" style="justify-content:flex-end"><button class="linkbtn" id="wk-go">${weekFor(trackDate()).tasks.length ? 'ウィークリータスクを変える' : 'ウィークリータスクを決める'}</button></div>
@@ -695,6 +702,8 @@ function viewTonight(){
   bindJournalForm();
   bindQuick();
   bindJob();
+  bindWeekReport();
+  bindSuno();
   document.getElementById('jsave').onclick = saveJournal;
   document.getElementById('jtrans').onclick = translateJournal;
   const mv = document.getElementById('jmove');
@@ -707,6 +716,7 @@ function viewTonight(){
   const wg = document.getElementById('wk-go'); if (wg) wg.onclick = () => { wkView = 'cur'; go('habits'); };
   bindWake(viewTonight);
   bindTodayWeekly();
+  const stb = view.querySelector('[data-sunotr]'); if (stb) stb.onclick = () => { const dt = trackDate(); setHabitMark(dt, 'x-suno', habitMark(dt, 'x-suno') === 'o' ? '' : 'o'); viewTonight(); };
   const ew = view.querySelector('[data-ew]'); if (ew) ew.onclick = () => { const dt = trackDate(); setHabitMark(dt, 'x-ew', habitMark(dt, 'x-ew') === 'o' ? '' : 'o'); viewTonight(); };
   view.querySelectorAll('[data-dw]').forEach(b => b.onclick = () => { adjustDayWander(trackDate(), +b.dataset.dw); viewTonight(); });
   if (timer.running) runPhase(0);
@@ -1753,6 +1763,103 @@ function level(d){
   if (S.habits.length && (d.habits||[]).length / S.habits.length >= 0.5) s++;
   return s;
 }
+/* ---------- 今日の曲（Suno用プロンプト、18時から） ---------- */
+const sunoDue = () => { const h = new Date().getHours(); return h >= 18 || h < 4; };
+function sunoPrompt(d){
+  const em = d.emo || {}, all = [], lines = { start:[], mid:[], end:[] };
+  EMO_ALL.forEach(([k, l]) => { const x = em[k]; if (!x) return; (x.e || []).forEach(e => all.push(e));
+    const ln = `${(x.e || []).join('、')}${x.why ? '　' + x.why.split('\n')[0].slice(0, 40) : ''}`; if (!(x.e || []).length && !x.why) return;
+    (k === 'm' || k === 'b8' ? lines.start : k === 'e' ? lines.end : lines.mid).push(ln); });
+  const pos = all.filter(e => EMO_POS.includes(e)).length, neg = all.length - pos, sc = d.score;
+  let style;
+  if (!all.length && sc == null) style = 'calm acoustic pop, warm piano, gentle, mid-tempo';
+  else if (pos > neg * 1.5 || (sc != null && sc >= 75)) style = 'uplifting J-pop, bright acoustic guitar, hand claps, hopeful, 120 bpm';
+  else if (neg > pos * 1.5 || (sc != null && sc < 40)) style = 'lo-fi ballad, melancholic piano, soft drums, slow tempo, healing, 75 bpm';
+  else style = 'indie pop, bittersweet, acoustic guitar and synth pads, mid-tempo, reflective, 95 bpm';
+  style += ', Japanese vocals';
+  const cut = t => (t || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).map(x => x.slice(0, 40));
+  const L = [];
+  L.push('[Intro]', d.title ? `「${d.title}」` : '今日という一日', '');
+  L.push('[Verse 1]', ...(lines.start.length ? lines.start : ['朝の空気をまだ覚えてる']), ...cut(d.work).slice(0, 1), '');
+  L.push('[Pre-Chorus]', ...(lines.mid.length ? lines.mid.slice(0, 2) : ['休み時間にひと息ついた']), '');
+  L.push('[Chorus]', d.title ? `${d.title}` : '今日もここまで来た', ...cut(learnText(d.learnId)), sc != null ? `${sc}点の今日を抱きしめて` : 'それでいい、今日の僕で', '');
+  if (d.try || lines.end.length) L.push('[Verse 2]', ...cut(d.try), ...lines.end, '');
+  if (d.next || d.obsDo) L.push('[Bridge]', ...(d.next ? [`明日は ${d.next.slice(0, 30)}`] : []), ...(d.obsDo ? [d.obsDo.slice(0, 40)] : []), '');
+  L.push('[Outro]', 'おつかれさま、今日の自分');
+  return { title: d.title || `${TODAY.slice(5).replace('-', '/')}の歌`, style, lyrics: L.join('\n') };
+}
+function sunoPanel(){
+  if (timer.running || !sunoDue()) return '';
+  const d = peek(TODAY) || {}, sp = sunoPrompt(d), done = habitMark(TODAY, 'x-suno') === 'o';
+  return `<section class="panel" aria-labelledby="ss">
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 id="ss" style="margin:0">今日の曲（Suno）</h3>${done ? '<span class="done-tag">今日 作った</span>' : ''}</div>
+    <p class="small muted" style="margin:0">今日の感情ラベリングと振り返りから作ったプロンプトです。Sunoの「Custom」に貼り付けます。書き足すほど歌詞が今日らしくなります。</p>
+    ${[['タイトル','title'],['スタイル（Style of Music）','style'],['歌詞（Lyrics）','lyrics']].map(([l, k]) => `<div class="suno"><div class="row" style="justify-content:space-between;align-items:center"><span class="small" style="font-weight:600">${l}</span><button class="btn small" data-scopy="${k}">コピー</button></div><pre class="suno-box" id="suno-${k}">${esc(sp[k])}</pre></div>`).join('')}
+    <div class="row" style="gap:8px"><a class="btn" href="https://suno.com/create" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none;color:inherit">Sunoを開く</a><button class="btn ${done ? '' : 'primary'}" data-sunodone style="flex:1">${done ? '✓ 作った（取り消す）' : '曲を作った'}</button></div>
+  </section>`;
+}
+function bindSuno(){
+  view.querySelectorAll('[data-scopy]').forEach(b => b.onclick = async () => { const t = document.getElementById('suno-' + b.dataset.scopy).textContent; try { await navigator.clipboard.writeText(t); toast('コピーしました'); } catch(e){ toast('コピーできませんでした'); } });
+  const sd = view.querySelector('[data-sunodone]'); if (sd) sd.onclick = () => { setHabitMark(TODAY, 'x-suno', habitMark(TODAY, 'x-suno') === 'o' ? '' : 'o'); const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y); };
+}
+
+/* ---------- 1週間のレポート（金曜19時から） ---------- */
+function weekReportDue(){ const n = new Date(), wd = n.getDay(); return (wd === 5 && n.getHours() >= 19) || wd === 6 || wd === 0; }
+function weekStats(ws){
+  const days = weekDays(ws).filter(dt => dt <= TODAY), dd = dt => peek(dt) || {};
+  const sess = days.flatMap(dt => dd(dt).sessions || []), cs = countSess(sess);
+  const hab = BASE_HABITS.map(h => { const c = { o:0, t:0, x:0, r:0 }; days.forEach(dt => { const m = habitMark(dt, h.id); if (c[m] != null) c[m]++; }); return { ...h, c }; });
+  const emo = {}, bySlot = {}; let pos = 0, neg = 0;
+  days.forEach(dt => Object.entries(dd(dt).emo || {}).forEach(([k, x]) => (x.e || []).forEach(e => { emo[e] = (emo[e] || 0) + 1; if (EMO_POS.includes(e)) pos++; else { neg++; bySlot[k] = (bySlot[k] || 0) + 1; } })));
+  const scores = days.map(dt => ({ dt, v: dd(dt).score, t: dd(dt).title })).filter(x => x.v != null);
+  const jw = (() => { let total = 0, done = 0; weekDays(ws).slice(0, 5).forEach(dt => { const d = dd(dt); if (d.jobOff) return; total += 4; done += Object.keys(d.job || {}).length; }); return { total, done }; })();
+  const w = (S.weeks || {})[ws], tasks = w ? w.tasks.map(t => ({ t, o: days.filter(x => (t.marks || {})[x] === 'o').length, tr: days.filter(x => (t.marks || {})[x] === 't').length, x: days.filter(x => (t.marks || {})[x] === 'x').length })) : [];
+  return { ws, days, sess, pm: perMin(cs), medMin: Math.round(sess.reduce((a, x) => a + secOf(x), 0) / 60), morning: days.filter(dt => medDone(dt,'morning')).length, night: days.filter(dt => medDone(dt,'night')).length,
+    hab, emo, pos, neg, bySlot, scores, jw, tasks, ew: days.filter(dt => habitMark(dt,'x-ew') === 'o').length, suno: days.filter(dt => habitMark(dt,'x-suno') === 'o').length,
+    tries: days.map(dt => dd(dt).try).filter(Boolean), minds: days.map(dt => learnText(dd(dt).learnId)).filter(Boolean) };
+}
+function weekReportHTML(ws){
+  const st = weekStats(ws), prev = weekStats(ymd(addDays(new Date(ws+'T12:00'), -7))), md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
+  const avg = st.scores.length ? Math.round(st.scores.reduce((a, x) => a + x.v, 0) / st.scores.length) : null;
+  const best = st.scores.slice().sort((a, b) => b.v - a.v)[0], worst = st.scores.slice().sort((a, b) => a.v - b.v)[0];
+  const topEmo = Object.entries(st.emo).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const slotName = Object.fromEntries(EMO_ALL), hardSlot = Object.entries(st.bySlot).sort((a, b) => b[1] - a[1])[0];
+  const weakest = st.hab.filter(h => h.id !== 'b-focus').map(h => ({ ...h, sc: h.c.o + h.c.t * 0.5 })).sort((a, b) => a.sc - b.sc)[0];
+  const tips = [];
+  if (hardSlot && hardSlot[1] >= 2) tips.push(`ネガティブな気分は「${slotName[hardSlot[0]]}」に多めでした（${hardSlot[1]}回）。その前の時間に、深呼吸1回や水を飲むなどの小さな切り替えを決めておくと楽になります。`);
+  if (weakest && st.days.length >= 3) tips.push(`いちばん○が少なかったのは「${weakest.name}」（○${weakest.c.o} △${weakest.c.t}）。来週のウィークリータスクを、ここの小さな実験にするのがおすすめです。`);
+  if (st.pm != null && prev.pm != null) tips.push(st.pm < prev.pm ? `1分あたりの気づきが ${prev.pm.toFixed(2)} → ${st.pm.toFixed(2)} に減りました。集中が続くようになっています。` : `1分あたりの気づきは ${prev.pm.toFixed(2)} → ${st.pm.toFixed(2)}。増えるのは「気づく力」が上がったサインでもあります。回数より、毎日座ることを優先で。`);
+  if (st.jw.total && st.jw.done < st.jw.total) tips.push(`JOBは ${st.jw.done}/${st.jw.total}。チェック忘れがあれば、週のマスから付けておきましょう。`);
+  if (!st.ew) tips.push('エクスプレッシブ・ライティングは0日でした。週末に1回、15分だけ手書きでモヤモヤを書き出してみましょう。');
+  if (st.neg > st.pos * 2 && st.neg >= 4) tips.push('ネガティブな気分のラベルが多い週でした。休日のお題で「セルフコンパッション・レター」を書くと、自分を責める気持ちが和らぎます。');
+  const row = (l, v) => `<div class="wr-row"><span>${l}</span><span>${v}</span></div>`;
+  return `<div class="wrep">
+    ${row('JOB', `<b class="mono">${st.jw.done}</b>/${st.jw.total} 区分`)}
+    ${row('点数', avg == null ? '−' : `平均 <b class="mono">${avg}</b>点${best ? `　最高 ${md(best.dt)} ${best.v}点${best.t ? '「' + esc(best.t) + '」' : ''}` : ''}${worst && worst !== best ? `　最低 ${md(worst.dt)} ${worst.v}点` : ''}`)}
+    ${row('瞑想', `${st.sess.length}回・${st.medMin}分（朝${st.morning}日・夜${st.night}日）　1分あたりの気づき <b class="mono">${st.pm == null ? '−' : st.pm.toFixed(2)}</b>${prev.pm != null ? `<small class="muted">（先週 ${prev.pm.toFixed(2)}）</small>` : ''}`)}
+    ${row('習慣', st.hab.map(h => `${h.name} ○${h.c.o}${h.id === 'b-focus' ? '' : ` △${h.c.t}`} ×${h.c.x}${h.id === 'b-focus' && h.c.r ? ` 休${h.c.r}` : ''}`).join('　'))}
+    ${st.tasks.length ? row('ウィークリータスク', st.tasks.map(x => `【${esc(x.t.name)}】○${x.o} △${x.tr} ×${x.x}`).join('　')) : ''}
+    ${row('手書き・音楽', `エクスプレッシブ・ライティング ${st.ew}日・音楽で振り返り ${st.suno}日`)}
+    ${row('感情', Object.keys(st.emo).length ? `ポジ ${st.pos}・ネガ ${st.neg}　多かった気分：${topEmo.map(([e, n]) => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</b>${n}`).join('・')}` : '−')}
+    ${st.tries.length ? row('トライ', st.tries.map(esc).join('<br>')) : ''}
+    ${st.minds.length ? row('心に残った', st.minds.map(esc).join('<br>')) : ''}
+    ${tips.length ? `<div class="wr-tips"><b>来週へのヒント</b><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
+  </div>`;
+}
+let wrOpen = false;
+function weekReportPanel(force){
+  if (timer.running || (!force && !weekReportDue())) return '';
+  const ws = weekKey(new Date(TODAY+'T12:00')), days = weekDays(ws);
+  return `<section class="panel wrpanel" aria-labelledby="wr">
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 id="wr" style="margin:0">今週のレポート</h3><span class="small muted mono">${fmtMD(ws)}〜${fmtMD(days[6])}</span></div>
+    ${weekReportHTML(ws)}
+    <button class="btn" data-wrdoc="${ws}">Wordで出力（印刷用）</button>
+  </section>`;
+}
+function bindWeekReport(){
+  view.querySelectorAll('[data-wrdoc]').forEach(b => b.onclick = () => { const ws = b.dataset.wrdoc, days = weekDays(ws).filter(dt => dt <= TODAY); exportMonthDocx(TODAY.slice(0, 7), b, { days, key: 'week-' + ws, label: `${fmtMD(ws)}〜${fmtMD(weekDays(ws)[6])}の週のレポート` }); });
+}
+
 /* ---------- 1か月のまとめ（Word） ---------- */
 let rpMonth = null;
 function rpKey(){ return rpMonth || TODAY.slice(0, 7); }
@@ -1779,10 +1886,10 @@ function monthData(k){
   const wkMark = dt => { const w = (S.weeks || {})[weekKey(new Date(dt+'T12:00'))], ms = w ? w.tasks.map(t => (t.marks || {})[dt]).filter(Boolean) : []; return ['o','t','x'].find(v => ms.includes(v)) || ''; };
   return { y, m, days, wkMark };
 }
-async function exportMonthDocx(k, btn){
+async function exportMonthDocx(k, btn, wk){
   const label = btn.textContent; btn.disabled = true; btn.textContent = '作成中…';
   try {
-    const D = await loadDocx(), { y, m, days, wkMark } = monthData(k);
+    const D = await loadDocx(), md0 = monthData(k), { y, m, wkMark } = md0, days = wk ? wk.days : md0.days, ttl = wk ? wk.label : `${y}年${m}月のまとめ`;
     const F = { ascii:'Yu Gothic', hAnsi:'Yu Gothic', eastAsia:'Yu Gothic', cs:'Yu Gothic' };
     const P = (t, o = {}) => new D.Paragraph({ spacing:{ after: o.after ?? 80 }, heading: o.h, children: [new D.TextRun({ text: t, bold: o.b, size: o.size, color: o.color })] });
     const lines = (label, text) => text ? [new D.Paragraph({ spacing:{ before:60, after:20 }, children:[new D.TextRun({ text: label, bold:true, size:19, color:'7A5A1E' })] }), ...String(text).split('\n').map(t => P(t, { after:20 }))] : [];
@@ -1791,7 +1898,7 @@ async function exportMonthDocx(k, btn){
     const table = (head, rows, widths) => new D.Table({ ...(widths ? { width:{ size: widths.reduce((a, v) => a + v, 0), type:D.WidthType.DXA }, columnWidths: widths, layout: D.TableLayoutType.FIXED } : { width:{ size:100, type:D.WidthType.PERCENTAGE } }), rows:[ new D.TableRow({ tableHeader:true, children: head.map((h, i) => cell(h, { head:true, w: widths && widths[i] })) }), ...rows.map(r => new D.TableRow({ children: r.map((c, i) => cell(c, { w: widths && widths[i], left: widths && widths[i] > 2000 })) })) ] });
     const dd = dt => peek(dt) || {}, md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
     const out = [];
-    out.push(P(`日々のノート　${y}年${m}月のまとめ`, { h: D.HeadingLevel.TITLE, b:true, size:36 }));
+    out.push(P(`日々のノート　${ttl}`, { h: D.HeadingLevel.TITLE, b:true, size:36 }));
     out.push(P(`作成日：${TODAY.replace(/-/g,'/')}`, { size:18, color:'777777', after:200 }));
     // 概要
     const act = days.filter(dt => active(peek(dt))), scores = days.map(dt => dd(dt).score).filter(v => v != null);
@@ -1803,7 +1910,8 @@ async function exportMonthDocx(k, btn){
       `朝の瞑想 ${days.filter(dt => medDone(dt,'morning')).length}日・夜の瞑想 ${days.filter(dt => medDone(dt,'night')).length}日`,
       `睡眠：平均 ${(() => { const ls = days.map(sleepLen).filter(v => v != null); return ls.length ? fmtLen(Math.round(ls.reduce((a, v) => a + v, 0) / ls.length)) + '（' + ls.length + '日分）' : '−'; })()}`,
       `感情ラベリング：${days.reduce((a, dt) => a + Object.values(dd(dt).emo || {}).reduce((b, x) => b + (x.e || []).length, 0) + (dd(dt).labels || []).length, 0)}回（${(() => { const c = {}; days.forEach(dt => { Object.values(dd(dt).emo || {}).forEach(x => (x.e || []).forEach(e => c[e] = (c[e] || 0) + 1)); (dd(dt).labels || []).forEach(l => c[l.e] = (c[l.e] || 0) + 1); }); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([e, n]) => e + n).join('・') || '−'; })()}）`,
-      `エクスプレッシブ・ライティング：${days.filter(dt => habitMark(dt,'x-ew') === 'o').length}日` ].forEach(t => out.push(P('・' + t)));
+      `エクスプレッシブ・ライティング：${days.filter(dt => habitMark(dt,'x-ew') === 'o').length}日`,
+      `音楽で振り返り（Suno）：${days.filter(dt => habitMark(dt,'x-suno') === 'o').length}日` ].forEach(t => out.push(P('・' + t)));
     // 習慣
     out.push(P('習慣（○△×の日数）', { h: D.HeadingLevel.HEADING_1 }));
     const cnt = (f, v) => days.filter(dt => f(dt) === v).length;
@@ -1838,20 +1946,20 @@ async function exportMonthDocx(k, btn){
       });
     }
     // 学び
-    const ls = (S.learns || []).filter(l => l.date && l.date.slice(0, 7) === k);
+    const ls = (S.learns || []).filter(l => l.date && (wk ? days.includes(l.date) : l.date.slice(0, 7) === k));
     if (ls.length){
-      out.push(P('この月の学び', { h: D.HeadingLevel.HEADING_1 }));
+      out.push(P(wk ? 'この週の学び' : 'この月の学び', { h: D.HeadingLevel.HEADING_1 }));
       ls.forEach(l => out.push(P(`${md(l.date)}　${l.kind === 'fail' ? '［失敗から］' : ''}${l.text}`)));
     }
-    const doc = new D.Document({ creator:'日々のノート', title:`${y}年${m}月のまとめ`,
+    const doc = new D.Document({ creator:'日々のノート', title: ttl,
       styles:{ default:{ document:{ run:{ font:F, size:20 } } }, paragraphStyles:[] },
       sections:[{ properties:{ page:{ size:{ width:11906, height:16838 }, margin:{ top:1000, bottom:1000, left:1000, right:1000 } } }, children: out }] });
-    const blob = await D.Packer.toBlob(doc), name = `hibi-note-${k}.docx`;
+    const blob = await D.Packer.toBlob(doc), name = `hibi-note-${wk ? wk.key : k}.docx`;
     const file = new File([blob], name, { type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     let shared = false;
     try { if (navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:name }); shared = true; } } catch(e){ if (e && e.name === 'AbortError') shared = true; }
     if (!shared){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
-    toast(`${y}年${m}月のまとめを作りました`);
+    toast(`${ttl}を作りました`);
   } catch(e){ toast('作れませんでした。電波のある場所でもう一度押してください'); }
   btn.disabled = false; btn.textContent = label;
 }
@@ -1893,6 +2001,7 @@ function viewLife(){
       <div class="heat-wrap"><div class="heat">${cells}</div></div>
       <div class="legend">少<i style="background:var(--heat0)"></i><i style="background:color-mix(in srgb,var(--accent) 30%,var(--heat0))"></i><i style="background:color-mix(in srgb,var(--accent) 62%,var(--heat0))"></i><i style="background:var(--accent)"></i>多</div>
     </section>
+    ${weekReportPanel(true)}
     ${monthReportPanel()}
     ${habitYearPanel()}
     ${medLogPanel()}
@@ -1927,6 +2036,10 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v76 ホーム画面のアイコンを✅に</li>
+            <li>v75 今日の曲（Suno用プロンプトを18時から表示）／音楽で振り返りのチェック</li>
+            <li>v74 今週のレポート（金曜19時から「今日」タブに表示。記録タブではいつでも）</li>
+            <li>v73 起きた・寝るの入力を削除</li>
             <li>v72 JOBのチェック忘れを、週のマスから後で付けられるように</li>
             <li>v70 今週のJOB（月〜金を20区分にして、休み時間ごとにカウントダウン）</li>
             <li>v68 感情ラベリングを6つのタイミング（朝・8時・10時・12時・15時休憩・夜）に</li>
@@ -1946,6 +2059,7 @@ function viewLife(){
   </div>`;
   view.querySelectorAll('[data-wy]').forEach(b => b.onclick = () => { wyMode = b.dataset.wy; viewLife(); });
   bindMonthReport();
+  bindWeekReport();
   view.querySelectorAll('[data-hy]').forEach(b => b.onclick = () => { hyYear = (hyYear || base().getFullYear()) + (+b.dataset.hy); viewLife(); });
   bindData();
   document.getElementById('reset-hour').onchange = e => {
@@ -1990,7 +2104,7 @@ function habitYearPanel(){
   const MEDY = [{ id:'med-m', name:'朝の瞑想', mk: k => medDone(k,'morning') ? 'o' : '' }, { id:'med-n', name:'夜の瞑想', mk: k => medDone(k,'night') ? 'o' : '' }];
   const SUBY = SUB_HABITS.map(h => ({ id:h.id, name:h.name, mk: k => habitMark(k, h.id) === 'o' ? 'o' : '' }));
   const WKY = [{ id:'wk', name:'ウィークリータスク', ox:true, mk: k => { const w = (S.weeks || {})[weekKey(new Date(k+'T12:00'))], ms = w ? w.tasks.map(t => (t.marks || {})[k]).filter(Boolean) : []; return ['o','t','x'].find(v => ms.includes(v)) || ''; } }];
-  const EWY = [{ id:'x-ew', name:'エクスプレッシブ・ライティング', mk: k => habitMark(k, 'x-ew') === 'o' ? 'o' : '' }];
+  const EWY = [{ id:'x-ew', name:'エクスプレッシブ・ライティング', mk: k => habitMark(k, 'x-ew') === 'o' ? 'o' : '' }, { id:'x-suno', name:'音楽で振り返り', mk: k => habitMark(k, 'x-suno') === 'o' ? 'o' : '' }];
   const tables = BASE_HABITS.concat(WKY, EWY, MEDY).map(bh => {
     const h = S.habits.find(x => x.id === bh.id) || bh;
     const tot = { o:0, t:0, x:0, r:0 }, mo = Array(12).fill(0);
