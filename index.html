@@ -461,7 +461,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v80', APP_UPDATED = '2026/12/09';
+const APP_VERSION = 'v81', APP_UPDATED = '2026/12/10';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -857,9 +857,10 @@ function mantraSettings(){
     </form>
     <div class="bulk">
       <b class="small">文章をまとめて登録</b>
-      <p class="hint">本の写真の文字を長押し（または「テキスト認識表示」）でコピーし、下に貼り付けます。1行が1呼吸ぶんです。改行や「。」で区切られた行が、上から順に1つずつ登録されます。</p>
+      <p class="hint">本の写真の文字を長押し（または「テキスト認識表示」）でコピーし、下に貼り付けます。1行が1呼吸ぶんです。空いた行で区切ると、いくつかのまとまりを一度に登録できます。「マントラ１」のような見出しの行は、まとまりの名前になります。</p>
       <input type="text" id="bk-name" placeholder="まとまりの名前（例：慈愛の言葉）" maxlength="20">
       <textarea id="bk-text" placeholder="ここに貼り付け"></textarea>
+      <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="bk-replace" checked style="width:auto">今までのマントラを消して入れ替える</label>
       <button class="btn primary" id="bk-add" style="align-self:flex-start">この内容で登録して使う</button>
     </div>
     <p class="hint">追加・登録した言葉は、この端末の中だけに保存され、GitHubには上がりません。</p>
@@ -881,17 +882,29 @@ function bindMantra(){
   });
   const ba = document.getElementById('bk-add');
   if (ba) ba.onclick = () => {
-    const raw = document.getElementById('bk-text').value;
-    const lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-    const parts = (lines.length > 1 ? lines : raw.split(/(?<=。)/)).map(x => x.trim()).filter(Boolean).slice(0, 12);
-    if (!parts.length){ toast('先に文章を貼り付けてください'); return; }
-    const name = document.getElementById('bk-name').value.trim() || `まとまり${(S.mantraCats || []).length + 1}`;
-    const key = 'u' + Date.now();
-    S.mantraCats = (S.mantraCats || []).concat([{ key, name, lead:`${parts.length}行を1呼吸に1行ずつ`, user:true }]);
-    mantras().forEach(m => m.on = false);
-    parts.forEach((t, i) => mantras().push({ id:key + '-' + i, text:t, on:true, cat:key }));
+    const raw = document.getElementById('bk-text').value.replace(/\r/g, '');
+    const head = /^\s*(マントラ|まんとら|mantra)\s*[0-9０-９]+\s*$/i;
+    const blocks = raw.split(/\n\s*\n/).map(b => b.split('\n').map(x => x.trim()).filter(Boolean)).filter(b => b.length);
+    const sets = blocks.map((ls, bi) => {
+      let name = '';
+      if (head.test(ls[0])) name = ls.shift().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\s+/g, '');
+      const parts = (ls.length > 1 ? ls : (ls[0] || '').split(/(?<=。)/)).map(x => x.trim()).filter(Boolean).slice(0, 12);
+      return { name, parts };
+    }).filter(x => x.parts.length);
+    if (!sets.length){ toast('先に文章を貼り付けてください'); return; }
+    const base = document.getElementById('bk-name').value.trim(), rep = document.getElementById('bk-replace').checked;
+    if (rep){ S.mantras = []; S.mantraCats = []; S.settings.jihiCat = null; }
+    else mantras().forEach(m => m.on = false);
+    let total = 0;
+    sets.forEach((st, i) => {
+      const key = 'u' + Date.now() + '-' + i;
+      const name = st.name || (sets.length > 1 ? `${base || 'マントラ'}${i + 1}` : (base || `まとまり${(S.mantraCats || []).length + 1}`));
+      S.mantraCats = (S.mantraCats || []).concat([{ key, name, lead:`${st.parts.length}行を1呼吸に1行ずつ`, user:true }]);
+      st.parts.forEach((t, j) => mantras().push({ id:key + '-' + j, text:t, on:true, cat:key }));
+      total += st.parts.length;
+    });
     S.settings.mantraOrder = 'seq'; S.settings.mantraOn = true; mantraIdx = -1; mantraEdit = true;
-    save(); toast(`「${name}」を${parts.length}行で登録しました`); VIEWS[current]();
+    save(); toast(`${sets.length}つのまとまり（${total}行）を${rep ? '入れ替えて' : ''}登録しました`); VIEWS[current]();
   };
   view.querySelectorAll('[data-mset-del]').forEach(b => b.onclick = () => {
     const k = b.dataset.msetDel;
@@ -2097,6 +2110,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v81 マントラをまとめて入れ替え（見出し・空行で複数登録）</li>
             <li>v80 HIITの機能を削除</li>
             <li>v79 OBLのチェックを削除</li>
             <li>v78 週のまとめをGoogleドライブ（日々のノート_週のまとめ）に保存。Claudeが金曜夜にフィードバック</li>
