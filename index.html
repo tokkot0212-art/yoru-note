@@ -461,7 +461,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v81', APP_UPDATED = '2026/12/10';
+const APP_VERSION = 'v82', APP_UPDATED = '2026/12/10';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -619,7 +619,7 @@ const perMin = arr => { const sec = arr.reduce((a,x) => a + secOf(x), 0); return
 const fmtDur = sec => { sec = Math.round(sec); const m = Math.floor(sec / 60), r = sec % 60; return m ? (r ? `${m}分${r}秒` : `${m}分`) : `${r}秒`; };
 const elapsedSec = () => timer.startAt ? Math.max(0, Math.floor((Date.now() - timer.startAt) / 1000)) : 0;
 const countSess = ss => (ss || []).filter(x => !isJihi(x));
-function medMode(){ return timer.running ? (timer.mode || 'count') : (S.settings.medMode || 'count'); }
+function medMode(){ return 'count'; }
 let wake = null;
 function saveTimer(){
   try {
@@ -688,9 +688,8 @@ function viewTonight(){
     ${weekReportPanel()}
     <div class="tcol">
     <section class="panel" aria-labelledby="s1">
-      <div class="step"><span class="n">1</span><h2 id="s1">セルフコンパッション</h2>${doneMed?`<span class="done-tag">今日 ${d.med}分 済み</span>`:''}</div>
-      ${timer.running || pendingSession() || postTrack ? '' : modeSelector()}
-      ${timer.running ? '' : `<button class="btn ${pendingSession() ? '' : 'primary'} bigstart" id="tstart">${medMode() === 'jihi' ? '慈悲の瞑想' : '呼吸瞑想'}を始める</button>`}
+      <div class="step"><span class="n">1</span><h2 id="s1">瞑想（気づき）</h2>${doneMed?`<span class="done-tag">今日 ${d.med}分 済み</span>`:''}</div>
+      ${timer.running ? '' : `<button class="btn ${pendingSession() ? '' : 'primary'} bigstart" id="tstart">瞑想を始める</button>`}
       ${timer.running && medMode() === 'jihi' ? `
       <div class="row medctl"><button class="btn" id="tend">瞑想を終える</button></div>
       <div class="tappad jihi" aria-label="慈悲の瞑想中">
@@ -931,7 +930,6 @@ function breathSettings(){
     <div class="row" role="group" aria-label="呼吸パターン">${BREATH_PRESETS.map(p => `<button class="chip sm" data-bp="${p.i}-${p.h}-${p.e}" aria-pressed="${b.i===p.i&&b.h===p.h&&b.e===p.e}" ${lock}>${p.name}<span class="mono"> ${p.i}-${p.h}-${p.e}</span></button>`).join('')}</div>
     <div class="steppers">${[['i','吸う'],['h','止める'],['e','吐く']].map(([k,l]) => `<div class="stp"><span>${l}</span><button data-st="${k}" data-dv="-1" ${lock} aria-label="${l}を1秒短く">−</button><b class="mono">${b[k]}<small>秒</small></b><button data-st="${k}" data-dv="1" ${lock} aria-label="${l}を1秒長く">＋</button></div>`).join('')}</div>
     <div class="row" role="group" aria-label="時間帯"><span class="small muted">時間帯</span>${SLOTS.map(([k,l]) => `<button class="chip sm" data-slot="${k}" aria-pressed="${slot===k}" ${lock}>${l}</button>`).join('')}</div>
-    ${mantraSettings()}
   </div>`;
 }
 function todaySessions(d){
@@ -1016,7 +1014,7 @@ async function toggleTimer(){
   try { actx = actx || new (window.AudioContext||window.webkitAudioContext)(); actx.resume(); } catch(e){}
   keepAwake();
   timer.wander = 0;
-  timer.pat = {...breath()}; timer.slot = medSlot || autoSlot(); timer.mode = S.settings.medMode || 'count'; mantraIdx = -1;
+  timer.pat = {...breath()}; timer.slot = medSlot || autoSlot(); timer.mode = 'count'; mantraIdx = -1;
   timer.running = true;
   timer.startAt = Date.now();
   timer.startDay = TODAY;
@@ -1100,7 +1098,7 @@ function restoreTimer(){
   try {
     const t = JSON.parse(localStorage.getItem(TKEY) || 'null');
     if (!t || !t.startAt) return;
-    timer.startAt = t.startAt; timer.startDay = t.startDay; timer.wander = t.wander || 0; timer.slot = t.slot; timer.pat = t.pat; timer.mode = t.mode || 'count'; timer.running = true;
+    timer.startAt = t.startAt; timer.startDay = t.startDay; timer.wander = t.wander || 0; timer.slot = t.slot; timer.pat = t.pat; timer.mode = 'count'; timer.running = true;
     { startTicking(); keepAwake(); if (current === 'tonight') viewTonight(); }
   } catch(e){}
 }
@@ -2095,7 +2093,6 @@ function viewLife(){
       <h3>設定</h3>
       <div class="setrow"><label for="simple-on">シンプルモード</label><input type="checkbox" id="simple-on" switch ${isSimple()?'checked':''}></div>
       <p class="small muted">オンにすると、「今日」タブは毎日やることだけになります。アドバイスは土日だけ、説明文は最小限、ウィークリータスクは2つまでになります。</p>
-      ${mantraSettings()}
       <p class="small muted">瞑想は時間を決めずに始め、「瞑想を終える」までの時間を記録します。考えごとに気づいて呼吸に戻るたびに画面をタップします。時間帯（朝・昼・夜）は時刻から自動で記録します。</p>
       <div class="setrow">
         <label for="reset-hour">1日の切り替え時刻</label>
@@ -2110,6 +2107,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v82 慈悲の瞑想とマントラを削除（瞑想は気づきを数える呼吸瞑想だけに）</li>
             <li>v81 マントラをまとめて入れ替え（見出し・空行で複数登録）</li>
             <li>v80 HIITの機能を削除</li>
             <li>v79 OBLのチェックを削除</li>
