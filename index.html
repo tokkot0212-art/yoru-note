@@ -461,7 +461,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v82', APP_UPDATED = '2026/12/10';
+const APP_VERSION = 'v83', APP_UPDATED = '2026/12/15';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -1152,7 +1152,18 @@ function readForm(){
 
 /* ---------- journal form (2分日記の形) ---------- */
 const FEEL_SLOTS = [['m','朝の気分','例：5:58 不安。動画の出来を見るのが怖い'],['n','昼の気分','例：13:34 だるい。久々によく眠れた'],['e','夜の気分','例：22:37 もやもや。上司との距離を感じた']];
-const WD_FIELDS = [['work','今日の出来事（職場・仕事）','例：ずっとサポートに回った。挨拶が始まり個人プレーをやめた'],['try','新たにトライしたこと','例：Googleコンテストに、だめもとで応募してみた'],['mind','心に残ったこと','例：人からのストレスを乗り越えた経験は、作業を覚える以上に大きいかも']];
+const HARM_FIELDS = [
+  ['harmH','H｜健康、メンタル、出来事に対する考え','H — HEALTH, MENTAL WELL-BEING AND REFLECTIONS'],
+  ['harmA','A｜自己実現に向けたこと、学び、教訓','A — ACHIEVEMENT AND LESSONS LEARNED'],
+  ['harmR','R｜リレーションシップに関すること','R — RELATIONSHIPS'],
+  ['harmM','M｜お金に関すること','M — MONEY']
+];
+const HARM_KEYS = HARM_FIELDS.map(([k]) => k);
+function reflectionRows(d){
+  return [...HARM_FIELDS.map(([k,label]) => [label,d[k]]),
+    ['今日の出来事（職場・仕事）',d.work], ['新たにトライしたこと',d.try],
+    ['心に残ったこと',learnText(d.learnId) || d.mind]].filter(([,v]) => v);
+}
 const WE_FIELDS = [['review','振り返り','例：睡眠は23時就寝で安定。仕事のミスは事前確認で減った'],['vac','バカンス思考（畏敬・リフレッシュ）','例：海まで歩いて、空の広さにぼーっとした']];
 const TOPICS = {
   tgt:{ name:'スリー・グッド・シングス', q:'今日よかったこと3つと、それが起きた理由', ph:'例：①事前確認でミスを防げた（エクセルを先に開いたから）②…' },
@@ -1278,13 +1289,13 @@ function emoLines(d){
 const isWeekend = d => d && d.dayType ? d.dayType === 'off' : [0,6].includes(base().getDay());
 const scoreToMood = v => v == null ? 0 : v >= 80 ? 5 : v >= 60 ? 4 : v >= 40 ? 3 : v >= 20 ? 2 : 1;
 function journalForm(d){
-  const fm = d.feelNotes || {}, off = isWeekend(d), val = k => k === 'mind' ? (learnText(d.learnId) || d.mind || '') : (d[k] || '');
-  const ta = ([k, l, ph]) => `<label class="f">${l}<textarea id="j-${k}" placeholder="${ph}">${esc(val(k))}</textarea></label>`;
+  const off = isWeekend(d);
+  const ta = ([k, l, ph = ""]) => `<label class="f">${l}<textarea id="j-${k}" placeholder="${ph}">${esc(d[k] || '')}</textarea></label>`;
   return `<div class="jtop">
       <label class="f jscore">点数<span class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" inputmode="numeric" id="j-score" placeholder="60" value="${d.score == null ? '' : d.score}"><span>点</span></span></label>
       <label class="f" style="flex:1">今日のタイトル<span class="row" style="gap:2px;flex-wrap:nowrap"><span>「</span><input type="text" id="j-title" placeholder="例：内外エレ修行終わり" value="${esc(d.title || '')}"><span>」</span></span></label>
     </div>
-    ${WD_FIELDS.map(ta).join('')}
+    ${HARM_FIELDS.map(([k,label]) => ta([k,label])).join('')}
     <div class="topic">
       <div class="jsub"><b>明日やること＆障害プランニング</b></div>
       <label class="f">明日やること<input type="text" id="j-next" placeholder="例：作業前に事前確認のエクセルを開く" value="${esc(d.next || '')}"></label>
@@ -1317,14 +1328,14 @@ function calendarText(d){
   const el = emoLines(d); if (el.length){ L.push('●感情ラベリング'); el.forEach(x => { L.push(x); L.push(''); }); }
   if (d.wake || d.bed) { L.push(`起床 ${d.wake || '−'}／就寝 ${d.bed || '−'}`); L.push(''); }
   if (d.job && Object.keys(d.job).length) { L.push('JOB ' + JOB_CP.filter(([k]) => d.job[k]).map(([k, l]) => `${l} ${d.job[k]}`).join('／') + `（今週の残り ${jobWeek().left}）`); L.push(''); }
-  L.push('●一日の振り返り'); add('今日の出来事（職場・仕事）', d.work); add('新たにトライしたこと', d.try); add('心に残ったこと', learnText(d.learnId) || d.mind); add('明日やること', d.next); if (d.obs || d.obsDo) add('障害プランニング', [d.obs && '障害：' + d.obs, d.obsDo && '対策：' + d.obsDo].filter(Boolean).join('\n'));
+  L.push('●一日の振り返り'); reflectionRows(d).forEach(([label,v]) => add(label,v)); add('明日やること', d.next); if (d.obs || d.obsDo) add('障害プランニング', [d.obs && '障害：' + d.obs, d.obsDo && '対策：' + d.obsDo].filter(Boolean).join('\n'));
   Object.entries(d.topics || {}).forEach(([k, v]) => add(`お題：${(TOPICS[k] || {}).name || ''}`, v));
   if (off){ L.push('●休日'); add('振り返り', d.review); add('次週のウィークリータスク', (((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks).map(t => t.name).join('、')); add('バカンス思考（畏敬、リフレッシュ）', d.vac); }
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /* ---------- English ---------- */
-const EN_ROWS = [ ['title','TITLE OF THE DAY'], ['why','WHY THIS SCORE'], ['work','AT WORK'], ['try','SOMETHING NEW I TRIED'], ['topicText','TODAY\'S PROMPT'], ['mind','WHAT STAYED WITH ME'], ['review','WEEKLY REVIEW'], ['vac','REFRESH / AWE'], ['next','TOMORROW'], ['obs','POSSIBLE OBSTACLE'], ['obsDo','IF-THEN PLAN'], ['did','WHAT I DID / LEARNED'], ['fail','LEARNED FROM A MISTAKE'], ['undone',"WANTED TO DO BUT COULDN'T"] ];
+const EN_ROWS = [ ['title','TITLE OF THE DAY'], ...HARM_FIELDS.map(([k,,en]) => [k,en]), ['why','WHY THIS SCORE'], ['work','AT WORK'], ['try','SOMETHING NEW I TRIED'], ['topicText','TODAY\'S PROMPT'], ['mind','WHAT STAYED WITH ME'], ['review','WEEKLY REVIEW'], ['vac','REFRESH / AWE'], ['next','TOMORROW'], ['obs','POSSIBLE OBSTACLE'], ['obsDo','IF-THEN PLAN'], ['did','WHAT I DID / LEARNED'], ['fail','LEARNED FROM A MISTAKE'], ['undone',"WANTED TO DO BUT COULDN'T"] ];
 function learnText(id){ return id ? ((S.learns.find(l => l.id === id) || {}).text || '') : ''; }
 function enBlock(d){
   if (!d || !d.en) return '';
@@ -1355,11 +1366,11 @@ function readForm(){
   const sc = v('j-score').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[−ー－]/g, '-'), n = parseInt(sc, 10);
   const tp = document.getElementById('j-topic');
   const o = { score: isNaN(n) ? null : n, title: v('j-title'), next: v('j-next'), obs: v('j-obs'), obsDo: v('j-obsdo'), topic: tp ? tp.dataset.tk : null, topicText: v('j-topic') };
-  ['work','try','mind','review','vac'].forEach(k => { if (document.getElementById('j-' + k)) o[k] = v('j-' + k); });
+  [...HARM_KEYS,'review','vac'].forEach(k => { if (document.getElementById('j-' + k)) o[k] = v('j-' + k); });
   return o;
 }
 async function translateJournal(){
-  const f = readForm(), keys = ['title','work','try','mind','topicText','review','vac','next','obs','obsDo'].filter(k => f[k]);
+  const f = readForm(), keys = ['title',...HARM_KEYS,'topicText','review','vac','next','obs','obsDo'].filter(k => f[k]);
   if (!keys.length){ toast('先に振り返りを書いてください'); return; }
   const btn = document.getElementById('jtrans'); btn.disabled = true; btn.textContent = '変換中…';
   try {
@@ -1367,7 +1378,6 @@ async function translateJournal(){
     const out = {}; keys.forEach((k,i) => out[k] = res[i]);
     saveJournal(true);
     const d = day(TODAY); d.en = out;
-    const l1 = S.learns.find(x => x.id === d.learnId); if (l1) l1.en = out.mind || '';
     save(); viewTonight(); toast('英語にしました');
   } catch(e){
     btn.disabled = false; btn.textContent = '英語にする';
@@ -1378,7 +1388,7 @@ async function translateJournal(){
 }
 
 /* ---------- save / move ---------- */
-const JFIELDS = ['emo','labels','score','title','feelNotes','topic','topics','topicText','work','try','mind','review','vac','dayType','mood','did','undone','next','obs','obsDo','en','learnId','failId','savedAt','good','why','goods','feels','ifWhen','ifDo','todo','qa','kind'];
+const JFIELDS = [...HARM_KEYS,'emo','labels','score','title','feelNotes','topic','topics','topicText','work','try','mind','review','vac','dayType','mood','did','undone','next','obs','obsDo','en','learnId','failId','savedAt','good','why','goods','feels','ifWhen','ifDo','todo','qa','kind'];
 const isEmpty = v => v == null || v === '' || v === 0 || (Array.isArray(v) && !v.some(Boolean));
 let pendingMove = false;
 function moveToYesterday(){
@@ -1401,9 +1411,8 @@ function saveJournal(silent){
   if (!document.getElementById('j-title')) return;
   d.score = f.score; d.mood = scoreToMood(f.score); d.title = f.title; d.next = f.next; d.obs = f.obs; d.obsDo = f.obsDo;
   if (f.topic){ d.topics = d.topics || {}; if (f.topicText) d.topics[f.topic] = f.topicText; else delete d.topics[f.topic]; d.topic = f.topic; d.topicText = Object.entries(d.topics).map(([k, v]) => `【${(TOPICS[k] || {}).name}】${v}`).join('\n'); }
-  ['work','try','review','vac'].forEach(k => { if (k in f) d[k] = f[k]; });
-  if ('mind' in f){ upsertLearn(d, 'learnId', f.mind, 'did'); delete d.mind; }
-  d.journal = !!(f.score != null || f.title || f.next || f.obs || f.obsDo || f.topicText || ['work','try','mind','review','vac'].some(k => f[k]) || learnText(d.learnId) || learnText(d.failId) || d.undone);
+  [...HARM_KEYS,'review','vac'].forEach(k => { if (k in f) d[k] = f[k]; });
+  d.journal = !!(f.score != null || f.title || f.next || f.obs || f.obsDo || f.topicText || reflectionRows(d).length || d.review || d.vac || learnText(d.failId) || d.undone);
   d.savedAt = Date.now();
   save();
   if (silent === true) return;
@@ -1845,10 +1854,10 @@ function sunoPrompt(d){
   const cut = t => (t || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).map(x => x.slice(0, 40));
   const L = [];
   L.push('[Intro]', d.title ? `「${d.title}」` : '今日という一日', '');
-  L.push('[Verse 1]', ...(lines.start.length ? lines.start : ['朝の空気をまだ覚えてる']), ...cut(d.work).slice(0, 1), '');
+  L.push('[Verse 1]', ...(lines.start.length ? lines.start : ['朝の空気をまだ覚えてる']), ...cut(d.harmH || d.work).slice(0, 1), '');
   L.push('[Pre-Chorus]', ...(lines.mid.length ? lines.mid.slice(0, 2) : ['休み時間にひと息ついた']), '');
-  L.push('[Chorus]', d.title ? `${d.title}` : '今日もここまで来た', ...cut(learnText(d.learnId)), sc != null ? `${sc}点の今日を抱きしめて` : 'それでいい、今日の僕で', '');
-  if (d.try || lines.end.length) L.push('[Verse 2]', ...cut(d.try), ...lines.end, '');
+  L.push('[Chorus]', d.title ? `${d.title}` : '今日もここまで来た', ...cut(d.harmA || learnText(d.learnId)), sc != null ? `${sc}点の今日を抱きしめて` : 'それでいい、今日の僕で', '');
+  if (d.harmR || d.try || lines.end.length) L.push('[Verse 2]', ...cut(d.harmR || d.try), ...lines.end, '');
   if (d.next || d.obsDo) L.push('[Bridge]', ...(d.next ? [`明日は ${d.next.slice(0, 30)}`] : []), ...(d.obsDo ? [d.obsDo.slice(0, 40)] : []), '');
   L.push('[Outro]', 'おつかれさま、今日の自分');
   return { title: d.title || `${TODAY.slice(5).replace('-', '/')}の歌`, style, lyrics: L.join('\n') };
@@ -1906,6 +1915,10 @@ function weekReportHTML(ws){
     ${st.tasks.length ? row('ウィークリータスク', st.tasks.map(x => `【${esc(x.t.name)}】○${x.o} △${x.tr} ×${x.x}`).join('　')) : ''}
     ${row('手書き・音楽', `エクスプレッシブ・ライティング ${st.ew}日・音楽で振り返り ${st.suno}日`)}
     ${row('感情', Object.keys(st.emo).length ? `ポジ ${st.pos}・ネガ ${st.neg}　多かった気分：${topEmo.map(([e, n]) => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</b>${n}`).join('・')}` : '−')}
+    ${HARM_FIELDS.map(([k,label]) => {
+      const entries = st.days.map(dt => (peek(dt) || {})[k]).filter(Boolean);
+      return entries.length ? row(label[0], entries.map(esc).join('<br>')) : '';
+    }).join('')}
     ${st.tries.length ? row('トライ', st.tries.map(esc).join('<br>')) : ''}
     ${st.minds.length ? row('心に残った', st.minds.map(esc).join('<br>')) : ''}
     ${tips.length ? `<div class="wr-tips"><b>来週へのヒント</b><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
@@ -2011,7 +2024,8 @@ async function exportMonthDocx(k, btn, wk){
       jdays.forEach(dt => { const d = dd(dt);
         out.push(P(`${md(dt)}　${d.score != null ? d.score + '点' : ''}${d.title ? '「' + d.title + '」' : ''}`, { h: D.HeadingLevel.HEADING_2 }));
         out.push(...lines('感情ラベリング', emoLines(d).join('\n')));
-        out.push(...lines('今日の出来事（職場・仕事）', d.work), ...lines('新たにトライしたこと', d.try), ...lines('心に残ったこと', learnText(d.learnId)), ...lines('明日やること', d.next), ...lines('障害プランニング', [d.obs && '障害：' + d.obs, d.obsDo && '対策：' + d.obsDo].filter(Boolean).join('\n')));
+        reflectionRows(d).forEach(([label,v]) => out.push(...lines(label,v)));
+        out.push(...lines('明日やること', d.next), ...lines('障害プランニング', [d.obs && '障害：' + d.obs, d.obsDo && '対策：' + d.obsDo].filter(Boolean).join('\n')));
         Object.entries(d.topics || {}).forEach(([tk, v]) => out.push(...lines('お題：' + ((TOPICS[tk] || {}).name || ''), v)));
         out.push(...lines('振り返り', d.review), ...lines('バカンス思考（畏敬・リフレッシュ）', d.vac));
         out.push(...lines('失敗して学んだこと', learnText(d.failId)), ...lines('やりたかったけど、できなかったこと', d.undone));
@@ -2019,6 +2033,8 @@ async function exportMonthDocx(k, btn, wk){
     }
     // 学び
     const ls = (S.learns || []).filter(l => l.date && (wk ? days.includes(l.date) : l.date.slice(0, 7) === k));
+    days.forEach(date => { if (dd(date).harmA) ls.push({date, text:dd(date).harmA}); });
+    ls.sort((a,b) => a.date.localeCompare(b.date));
     if (ls.length){
       out.push(P(wk ? 'この週の学び' : 'この月の学び', { h: D.HeadingLevel.HEADING_1 }));
       ls.forEach(l => out.push(P(`${md(l.date)}　${l.kind === 'fail' ? '［失敗から］' : ''}${l.text}`)));
@@ -2107,6 +2123,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v83 一日の振り返りをH・A・R・Mの4欄に変更</li>
             <li>v82 慈悲の瞑想とマントラを削除（瞑想は気づきを数える呼吸瞑想だけに）</li>
             <li>v81 マントラをまとめて入れ替え（見出し・空行で複数登録）</li>
             <li>v80 HIITの機能を削除</li>
@@ -2494,7 +2511,7 @@ function weekSummaryText(ws){
     const j = d.job ? Object.keys(d.job).length : 0; if (j || d.jobOff) f('JOB', d.jobOff ? '休み' : `${j}/4区分`);
     const ss = d.sessions || []; if (ss.length) f('瞑想', ss.map(x => `${Object.fromEntries(SLOTS)[x.slot] || ''}${fmtDur(secOf(x))}${isJihi(x) ? '（慈悲）' : `・気づき${x.wander}`}`).join('、'));
     emoLines(d).forEach(x => f('感情', x));
-    f('出来事', d.work); f('トライ', d.try); f('心に残ったこと', learnText(d.learnId)); f('明日やること', d.next); f('障害', d.obs); f('対策', d.obsDo);
+    reflectionRows(d).forEach(([label,v]) => f(label,v)); f('明日やること', d.next); f('障害', d.obs); f('対策', d.obsDo);
     Object.entries(d.topics || {}).forEach(([k, v]) => f(`お題（${(TOPICS[k] || {}).name || k}）`, v));
     f('週の振り返り', d.review); f('バカンス思考', d.vac);
     L.push('');
