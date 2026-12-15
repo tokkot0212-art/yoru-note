@@ -461,7 +461,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v83', APP_UPDATED = '2026/12/15';
+const APP_VERSION = 'v84', APP_UPDATED = '2026/12/15';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -1175,13 +1175,6 @@ const TOPICS = {
   val:{ name:'価値観チェック', q:'今週、自分の価値観（平安・現在・開放性）に沿えた行動は？ ずれた行動は？', ph:'例：平安…23時に寝られた／ずれた…ウィスキーを飲みすぎた' },
   bps:{ name:'ベスト・ポッシブル・セルフ', q:'1年後、すべてうまくいっている自分の一日を書く', ph:'例：朝は瞑想してから出勤。職場では…' }
 };
-const WD_TOPICS = ['job','tgt','third','thx','tgt'], WE_TOPICS = [['val','ra'],['bps','scl']];
-function topicOf(d){
-  const b = base(), wd = b.getDay(), grp = isWeekend(d) ? WE_TOPICS.flat() : WD_TOPICS;
-  if (d && d.topic && grp.includes(d.topic)) return d.topic;
-  if (isWeekend(d)){ const odd = Math.floor(b.getTime() / 6048e5) % 2; return WE_TOPICS[wd === 6 ? 0 : 1][odd]; }
-  return WD_TOPICS[(wd + 6) % 7] || 'tgt';
-}
 const EMO_POS = ['うれしい','楽しい','わくわく','安心','穏やか','すっきり','感謝','誇らしい','充実'];
 const EMO_NEG = ['不安','焦り','怖い','いらいら','怒り','もやもや','面倒','だるい','疲れた','落ち込み','さみしい','恥ずかしい','退屈'];
 const hm = () => { const n = new Date(); return `${n.getHours()}:${pad(n.getMinutes())}`; };
@@ -1302,11 +1295,6 @@ function journalForm(d){
       <label class="f">じゃまになりそうなこと<input type="text" id="j-obs" placeholder="例：朝バタバタして、確認を飛ばしたくなる" value="${esc(d.obs || '')}"></label>
       <label class="f">そのときの対策（もし〜なら、〜する）<input type="text" id="j-obsdo" placeholder="例：もし急かされたら、エクセルを開くまでは手を止める" value="${esc(d.obsDo || '')}"></label>
     </div>
-    <div class="seg" role="group" aria-label="平日か休日か" style="align-self:flex-start"><button data-dt="on" aria-pressed="${!off}">平日</button><button data-dt="off" aria-pressed="${off}">休日</button></div>
-    ${(() => { const tk = topicOf(d), tp = TOPICS[tk], grp = off ? WE_TOPICS.flat() : [...new Set(WD_TOPICS)];
-      return `<div class="topic"><div class="jsub"><b>今日のお題</b><span class="small muted">${tp.name}</span></div>
-        <label class="f">${tp.q}<textarea id="j-topic" data-tk="${tk}" placeholder="${tp.ph}">${esc((d.topics || {})[tk] || '')}</textarea></label>
-        <div class="row" role="group" aria-label="お題を変える">${grp.map(k => `<button type="button" class="chip sm" data-topic="${k}" aria-pressed="${k===tk}">${TOPICS[k].name}</button>`).join('')}</div></div>`; })()}
     ${off ? `<div class="jsub"><b>休日</b></div>${WE_FIELDS.slice(0,1).map(ta).join('')}
     <div class="row" style="justify-content:space-between;align-items:center"><span class="small" style="font-weight:500">次週のウィークリータスク</span><button type="button" class="btn small" id="j-nextwk">${((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks.length ? '決めた内容を見る' : '習慣タブで決める'}</button></div>
     ${WE_FIELDS.slice(1).map(ta).join('')}` : ''}`;
@@ -1316,8 +1304,6 @@ function bindJournalForm(){
     const t = document.getElementById('j-f' + b.dataset.stamp), n = new Date(), st = `${n.getHours()}:${pad(n.getMinutes())}\n`;
     t.value = t.value ? t.value.replace(/\s*$/, '') + '\n\n' + st : st; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   });
-  view.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => { saveJournal(true); const d = day(TODAY); d.topic = b.dataset.topic; save(); viewTonight(); });
-  view.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { saveJournal(true); day(TODAY).dayType = b.dataset.dt; save(); viewTonight(); });
   const nw = document.getElementById('j-nextwk'); if (nw) nw.onclick = () => { saveJournal(true); wkView = 'next'; go('habits'); };
   const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); try { await navigator.clipboard.writeText(calendarText(day(TODAY))); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
 }
@@ -1364,20 +1350,21 @@ async function toEnglish(text){
 function readForm(){
   const v = id => (document.getElementById(id)?.value || '').trim();
   const sc = v('j-score').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[−ー－]/g, '-'), n = parseInt(sc, 10);
-  const tp = document.getElementById('j-topic');
-  const o = { score: isNaN(n) ? null : n, title: v('j-title'), next: v('j-next'), obs: v('j-obs'), obsDo: v('j-obsdo'), topic: tp ? tp.dataset.tk : null, topicText: v('j-topic') };
+  const o = { score: isNaN(n) ? null : n, title: v('j-title'), next: v('j-next'), obs: v('j-obs'), obsDo: v('j-obsdo') };
   [...HARM_KEYS,'review','vac'].forEach(k => { if (document.getElementById('j-' + k)) o[k] = v('j-' + k); });
   return o;
 }
 async function translateJournal(){
-  const f = readForm(), keys = ['title',...HARM_KEYS,'topicText','review','vac','next','obs','obsDo'].filter(k => f[k]);
+  const f = readForm(), keys = ['title',...HARM_KEYS,'review','vac','next','obs','obsDo'].filter(k => f[k]);
   if (!keys.length){ toast('先に振り返りを書いてください'); return; }
   const btn = document.getElementById('jtrans'); btn.disabled = true; btn.textContent = '変換中…';
   try {
     const res = await Promise.all(keys.map(k => toEnglish(f[k])));
     const out = {}; keys.forEach((k,i) => out[k] = res[i]);
     saveJournal(true);
-    const d = day(TODAY); d.en = out;
+    const d = day(TODAY);
+    if (d.en?.topicText) out.topicText = d.en.topicText;
+    d.en = out;
     save(); viewTonight(); toast('英語にしました');
   } catch(e){
     btn.disabled = false; btn.textContent = '英語にする';
@@ -1410,9 +1397,8 @@ function saveJournal(silent){
   const d = day(TODAY), f = readForm();
   if (!document.getElementById('j-title')) return;
   d.score = f.score; d.mood = scoreToMood(f.score); d.title = f.title; d.next = f.next; d.obs = f.obs; d.obsDo = f.obsDo;
-  if (f.topic){ d.topics = d.topics || {}; if (f.topicText) d.topics[f.topic] = f.topicText; else delete d.topics[f.topic]; d.topic = f.topic; d.topicText = Object.entries(d.topics).map(([k, v]) => `【${(TOPICS[k] || {}).name}】${v}`).join('\n'); }
   [...HARM_KEYS,'review','vac'].forEach(k => { if (k in f) d[k] = f[k]; });
-  d.journal = !!(f.score != null || f.title || f.next || f.obs || f.obsDo || f.topicText || reflectionRows(d).length || d.review || d.vac || learnText(d.failId) || d.undone);
+  d.journal = !!(f.score != null || f.title || f.next || f.obs || f.obsDo || d.topicText || Object.values(d.topics || {}).some(Boolean) || reflectionRows(d).length || d.review || d.vac || learnText(d.failId) || d.undone);
   d.savedAt = Date.now();
   save();
   if (silent === true) return;
@@ -2123,6 +2109,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v84 「平日／休日」の切り替えと「今日のお題」を非表示に変更</li>
             <li>v83 一日の振り返りをH・A・R・Mの4欄に変更</li>
             <li>v82 慈悲の瞑想とマントラを削除（瞑想は気づきを数える呼吸瞑想だけに）</li>
             <li>v81 マントラをまとめて入れ替え（見出し・空行で複数登録）</li>
