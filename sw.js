@@ -1,8 +1,30 @@
-const C='yoru-note-v85';
-const FILES=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
-  e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();if(new URL(e.request.url).origin===location.origin)caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(m=>m||caches.match('./index.html'))));
+﻿const C = 'yoru-note-v87';
+const app = new URL('./index.html', self.registration.scope).href;
+const assets = ['manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
+  .map(file => new URL(file,self.registration.scope).href);
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(C);
+  const response = await fetch(app,{cache:'reload'});
+  if (!response.ok || !(await response.clone().text()).includes("APP_VERSION = 'v87'")) throw Error('App update incomplete');
+  await cache.put(app,response);
+  await Promise.allSettled(assets.map(url => cache.add(new Request(url,{cache:'reload'}))));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await self.clients.claim();
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => /^yoru-note-v\d+$/.test(k) && k !== C).map(k => caches.delete(k)));
+})()));
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  url.search = ''; url.hash = '';
+  const page = req.mode === 'navigate' && (url.href === self.registration.scope || url.href === app);
+  if (!page && !assets.includes(url.href)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(C);
+    const hit = await cache.match(page ? app : url.href);
+    return hit || fetch(req);
+  })());
 });

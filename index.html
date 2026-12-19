@@ -17,7 +17,7 @@
 <body>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: one-column phone app, night-desk feel — ink-blue ground, a single lamp-amber accent, bottom tab bar */
 :root{
@@ -108,7 +108,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:
 .jobgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.jday{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted)}.jday.today{color:var(--accent);font-weight:700}
 .jcells{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%}.jcells i,.jcells .jc{height:22px;border-radius:4px;border:1px solid var(--line);background:transparent;padding:0;min-width:0;cursor:pointer}.jcells .jc.on{background:var(--good);border-color:var(--good)}.jcells i.on{background:var(--good);border-color:var(--good)}.jcells i.off{background:var(--line)}
 .wrep{display:flex;flex-direction:column;gap:2px}.wr-row{display:grid;grid-template-columns:7.5em 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:.92rem}.wr-row>span:first-child{color:var(--muted);font-size:.85rem}.wrep b.pos{color:var(--good)}.wrep b.neg{color:var(--accent)}
-.wr-tips{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--surface2)}.wr-tips ul{margin:6px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
+
 .wrpanel{border-color:var(--accent)}
 .suno{display:flex;flex-direction:column;gap:4px}.suno-box{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);white-space:pre-wrap;font-family:inherit;font-size:.85rem;max-height:220px;overflow:auto}
 .hcount{font-size:6rem;font-weight:300;line-height:1;color:var(--accent)}
@@ -372,6 +372,11 @@ body.med-on .ver{display:none}
 .bulk{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 .bulk textarea{min-height:110px}
 .hright{display:flex;align-items:center;gap:10px}
+.practice{display:grid;gap:4px}
+.practice label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;font-weight:600}
+.practice input[type=checkbox]{appearance:auto;width:23px;height:23px;accent-color:var(--accent);margin:0;flex:none}
+.practice label+label{border-top:1px solid var(--line)}
+.practice small{margin-left:auto;font-weight:400;color:var(--muted)}
 .gsync{font:inherit;font-size:.74rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .gsync.need{border-color:var(--accent);color:var(--accent)}
 .gsync.ok{color:var(--good);border-color:color-mix(in srgb,var(--good) 50%,transparent)}
@@ -429,6 +434,12 @@ nav.tabs .inner{max-width:480px;margin:0 auto;display:grid;grid-template-columns
 .toast.show{opacity:1}
 svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 @media (prefers-reduced-motion: reduce){.mantra.in{animation:none}.orb{transition:none!important}.toast{transition:none}}
+@media(max-width:540px){
+  header.top{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center}
+  header.top>div:first-child{display:contents}
+  #greet{grid-column:1/-1;grid-row:2;font-size:clamp(1.13rem,5.8vw,1.5rem)}
+  .hright .moon{width:24px;height:24px}
+}
 </style>
 
 <div class="app">
@@ -461,7 +472,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v85', APP_UPDATED = '2026/12/17';
+const APP_VERSION = 'v87', APP_UPDATED = '2026/12/19';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -492,13 +503,23 @@ function subPanel(dt){
   </div>`;
 }
 const AREA_NAME = Object.fromEntries(AREAS);
-const medDone = (dt, slot) => ((peek(dt) || {}).sessions || []).some(x => x.slot === slot);
-function medTryRow(dt){
-  const days = weekDays(weekKey(new Date(dt+'T12:00'))).filter(x => x <= dt), n = days.length;
-  const cm = days.filter(x => medDone(x,'morning')).length, cn = days.filter(x => medDone(x,'night')).length;
-  const tag = (slot, l) => `<span class="mtag ${medDone(dt, slot) ? 'on' : ''}">${l} ${medDone(dt, slot) ? '✓' : '−'}</span>`;
-  return `<div class="habit medtry"><span class="name">瞑想<span class="wwhen">今週 朝 ${cm}/${n}・夜 ${cn}/${n}</span></span><span class="mtags">${tag('morning','朝')}${tag('night','夜')}</span></div>`;
+const PRACTICES = [['jihi','慈悲の瞑想'],['breath','呼吸の瞑想']];
+function practiceCount(d, kind){
+  const old = (d?.sessions || []).filter(x => (x.mode === 'jihi' ? 'jihi' : 'breath') === kind).length;
+  return old + (d?.practice?.[kind]?.on ? 1 : 0);
 }
+function practiceTotals(days){
+  return PRACTICES.map(([kind]) => days.reduce((n,d) => n + practiceCount(d,kind),0));
+}
+function practiceSummary([j,b]){ return `慈悲の瞑想 ${j}回・呼吸の瞑想 ${b}回`; }
+const practiced = d => d && (d.med > 0 || d.sessions?.length || PRACTICES.some(([k]) => d.practice?.[k]?.on));
+function practicePanel(){
+  const totals = practiceTotals(weekDays(weekKey()).filter(dt => dt <= TODAY).map(peek));
+  return PRACTICES.map(([k,name],i) => `<label>
+    <input type="checkbox" data-practice="${k}" ${peek(TODAY)?.practice?.[k]?.on ? 'checked' : ''}>
+    ${name}<small>今週 ${totals[i]}回</small></label>`).join('');
+}
+
 function wakeRow(dt){
   const w = (peek(dt) || {}).wake || '';
   return `<div class="habit wake"><span class="name">起きた時間</span><span class="wakeedit"><input type="time" data-wake="${dt}" value="${w}" aria-label="起きた時間"><button class="btn small" data-wakenow="${dt}">今</button></span></div>`;
@@ -563,7 +584,7 @@ function seed(){
   }
   return { habits, days, learns, sample:true };
 }
-function load(){ try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch(e){} return seed(); }
+function load(){ try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch(e){} return {habits:BASE_HABITS.map(h=>({...h})),days:{},learns:[],sample:false}; }
 let S = load();
 S.habits = (S.habits || []).map(h => h.id === 'b-focus' && h.name === '集中すること' ? {...h, name:'OBL'} : h);
 if (S.baseHabits && S.baseHabits < 2){ S.habits = (S.habits || []).filter(h => h.id !== 'b-focus'); S.baseHabits = 2; }
@@ -578,10 +599,30 @@ if (!S.settings.clockV1){ S.settings.iosTimer = true; S.settings.clockV1 = 1; }
 if (!S.settings.clockV2){ S.settings.iosTimer = false; S.settings.clockV2 = 1; }
 if (!S.settings.clockV3){ S.settings.iosTimer = true; S.settings.clockV3 = 1; }
 RESET = S.settings.resetHour; TODAY = ymd(base());
-function save(){ try { if (typeof markChanges === 'function') markChanges(); } catch(e){} try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} try { if (typeof scheduleSync === 'function') scheduleSync(); } catch(e){} }
-const day = date => S.days[date] || (S.days[date] = { med:0, mood:0, good:'', next:'', habits:[] });
+const PENDING = KEY + '-pending';
+let dirty = false, revision = 0, storageFailed = false;
+try { dirty = !!localStorage.getItem(PENDING); } catch {}
+function persist(){
+  try {
+    localStorage.setItem(KEY,JSON.stringify(S));
+    if (dirty) localStorage.setItem(PENDING,'1'); else localStorage.removeItem(PENDING);
+    storageFailed = false;
+  } catch {
+    storageFailed = true;
+    toast('端末に保存できません。閉じる前にバックアップしてください');
+  }
+}
+function save(){
+  markChanges();
+  revision++;
+  dirty = true;
+  persist();
+  scheduleSync();
+}
+const emptyDay = () => ({med:0,mood:0,good:'',next:'',habits:[]});
+const day = date => S.days[date] || (S.days[date] = emptyDay());
 const peek = date => S.days[date];
-const active = d => d && (d.med > 0 || d.journal || (d.habits && d.habits.length));
+const active = d => d && (practiced(d) || d.journal || (d.habits && d.habits.length));
 
 function streakOf(test){
   let n = 0, cur = base();
@@ -604,29 +645,6 @@ function header(){
 }
 
 /* ---------- tonight ---------- */
-const TKEY = KEY + '-timer';
-let timer = { total:300, left:300, running:false, endAt:0, startDay:'', iv:null, phaseT:null };
-const BREATH_PRESETS = [ {name:'いつもの', i:4, h:2, e:6}, {name:'4-7-8', i:4, h:7, e:8}, {name:'ボックス', i:4, h:4, e:4}, {name:'ゆっくり', i:5, h:0, e:5} ];
-const SLOTS = [['morning','朝'],['noon','昼'],['night','夜']];
-function breath(){ return S.settings.breath || (S.settings.breath = { i:4, h:2, e:6 }); }
-function phases(){ const b = breath(); return [['吸って', b.i, 1.75], ['止めて', b.h, 1.75], ['吐いて', b.e, 1]].filter(p => p[1] > 0); }
-function autoSlot(){ const h = new Date().getHours(); return h >= 4 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : 'night'; }
-const patLabel = b => `${b.i}-${b.h}-${b.e}`;
-let medSlot = null;
-const isJihi = x => x && x.mode === 'jihi';
-const secOf = x => x.sec || (x.min || 0) * 60;
-const perMin = arr => { const sec = arr.reduce((a,x) => a + secOf(x), 0); return sec ? arr.reduce((a,x) => a + (x.wander || 0), 0) / (sec / 60) : null; };
-const fmtDur = sec => { sec = Math.round(sec); const m = Math.floor(sec / 60), r = sec % 60; return m ? (r ? `${m}分${r}秒` : `${m}分`) : `${r}秒`; };
-const elapsedSec = () => timer.startAt ? Math.max(0, Math.floor((Date.now() - timer.startAt) / 1000)) : 0;
-const countSess = ss => (ss || []).filter(x => !isJihi(x));
-function medMode(){ return 'count'; }
-let wake = null;
-function saveTimer(){
-  try {
-    if (timer.running) localStorage.setItem(TKEY, JSON.stringify({ startAt:timer.startAt, startDay:timer.startDay, wander:timer.wander||0, slot:timer.slot, pat:timer.pat, mode:timer.mode||'count' }));
-    else localStorage.removeItem(TKEY);
-  } catch(e){}
-}
 
 /* ---------- HIIT（回数で記録、負荷3段階） ---------- */
 const HIIT_DEF = [
@@ -640,7 +658,7 @@ const hiitLv = () => (S.settings.hiitLv && S.settings.hiitLv.length === 3) ? S.s
 const hiitDone = dt => ((peek(dt) || {}).hiit || []).length > 0;
 let hiitEdit = false;
 function hiitPanel(){
-  if (timer.running) return '';
+
   const d = peek(TODAY) || {}, lv = S.settings.hiitLevel ?? 1, L = hiitLv(), today = d.hiit || [];
   const ws = weekKey(new Date(TODAY+'T12:00')), wk = weekDays(ws).filter(x => x <= TODAY).reduce((a, x) => a + ((peek(x) || {}).hiit || []).reduce((b, h) => b + h.sets, 0), 0);
   return `<section class="panel" aria-labelledby="sh">
@@ -681,37 +699,18 @@ function bindHiit(){
 function viewTonight(){
   if (hiit.running){ hiit = { running:false }; saveHiit(); document.body.classList.remove('med-on'); }
   const d = peek(TODAY) || {};
-  const doneMed = d.med > 0, doneJ = !!d.journal;
+  const doneJ = !!d.journal;
   view.innerHTML = `
-  <div class="today ${isSimple()?'simple':''} ${timer.running?'meditating':''}">
+  <div class="today ${isSimple()?'simple':''}">
     ${!isSimple() || [0,6].includes(base().getDay()) ? advicePanel() : ''}
-    ${weekReportPanel()}
     <div class="tcol">
-    <section class="panel" aria-labelledby="s1">
-      <div class="step"><span class="n">1</span><h2 id="s1">瞑想（気づき）</h2>${doneMed?`<span class="done-tag">今日 ${d.med}分 済み</span>`:''}</div>
-      ${timer.running ? '' : `<button class="btn ${pendingSession() ? '' : 'primary'} bigstart" id="tstart">瞑想を始める</button>`}
-      ${timer.running && medMode() === 'jihi' ? `
-      <div class="row medctl"><button class="btn" id="tend">瞑想を終える</button></div>
-      <div class="tappad jihi" aria-label="慈悲の瞑想中">
-        ${curMantras().length ? `<span class="mantra" id="mantra" aria-live="polite"></span>` : ''}
-        <span class="padclock mono" id="clock" aria-hidden="true">${fmt(elapsedSec())}</span>
-      </div>` : timer.running ? `
-      <div class="row medctl">
-        <button class="btn ghost small" id="wminus" ${timer.wander?'':'disabled'}>1回取り消す</button>
-        <button class="btn" id="tend">瞑想を終える</button>
-      </div>
-      <button class="tappad" id="tappad" aria-label="考えごとに気づいて呼吸に戻ったらタップ">
-        <span class="tapcount mono" id="wcount" aria-hidden="true">${timer.wander||0}</span>
-        <span class="padclock mono" id="clock" aria-hidden="true">${fmt(elapsedSec())}</span>
-      </button>` : pendingSession() ? pendingEntryPanel() : postTrack ? postTrackPanel() : `
-      ${mantraVisible() ? `<p class="mantra" id="mantra">${esc(curMantras()[0].text)}</p>` : ''}`}
-    </section>
+    <section class="panel practice" id="practice">${practicePanel()}</section>
 
     ${jobPanel()}
     ${sunoPanel()}
     </div><div class="tcol">
     <section class="panel" aria-labelledby="s2">
-      <div class="step"><span class="n">2</span><h2 id="s2">一日の振り返り</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
+      <div class="step"><span class="n">1</span><h2 id="s2">一日の振り返り</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
       ${journalForm(d)}
       <div class="row">
         <button class="btn primary" id="jsave" style="flex:1">振り返りを保存</button>
@@ -723,7 +722,7 @@ function viewTonight(){
     </section>
 
     <section class="panel" aria-labelledby="s3">
-      <div class="step"><span class="n">3</span><h2 id="s3">成長トラッキング</h2>
+      <div class="step"><span class="n">2</span><h2 id="s3">成長トラッキング</h2>
         <div class="seg" role="group" aria-label="評価する日" style="margin:0 0 0 auto"><button data-td="today" aria-pressed="${trackDay==='today'}">今日</button><button data-td="yday" aria-pressed="${trackDay==='yday'}">昨日</button></div></div>
       ${trackDay==='yday' ? '<p class="hint"><b style="color:var(--accent)">昨日の分をつけています。</b></p>' : ''}
       <div>${BASE_HABITS.map(h=>`
@@ -735,23 +734,25 @@ function viewTonight(){
     </div>
   </div>`;
 
-  document.body.classList.toggle('med-on', !!timer.running);
-  const ts = document.getElementById('tstart'); if (ts) ts.onclick = async () => { await toggleTimer(); window.scrollTo(0,0); };
-  const te = document.getElementById('tend'); if (te) te.onclick = () => endEarly();
-  view.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { S.settings.medMode = b.dataset.mm; mantraIdx = -1; save(); viewTonight(); });
-  view.querySelectorAll('[data-jc]').forEach(b => b.onclick = () => { S.settings.jihiCat = b.dataset.jc || null; mantraIdx = -1; save(); viewTonight(); });
-  bindPending();
-  bindBreath();
-  bindMantra();
-  const bo = document.getElementById('bs-open'); if (bo) bo.onclick = () => { bsetOpen = true; viewTonight(); };
-  const bc = document.getElementById('bs-close'); if (bc) bc.onclick = () => { bsetOpen = false; viewTonight(); };
+  const panel = document.getElementById('practice');
+  panel.onchange = e => {
+    const kind = e.target.dataset.practice;
+    if (!kind) return;
+    const d = day(TODAY);
+    d.practice ||= {};
+    d.practice[kind] = {on:e.target.checked, at:Date.now()};
+    save();
+    panel.innerHTML = practicePanel();
+    panel.querySelector('[data-practice="'+kind+'"]').focus({preventScroll:true});
+  };
+
   const ag = document.getElementById('adv-go'); if (ag) ag.onclick = () => adviceAction && adviceAction();
 
-  if (timer.running) tick();
+
   bindJournalForm();
+  view.querySelectorAll('[id^="j-"]').forEach(el => el.addEventListener('input', () => el.dataset.unsaved = '1'));
   bindQuick();
   bindJob();
-  bindWeekReport();
   bindSuno();
   document.getElementById('jsave').onclick = saveJournal;
   document.getElementById('jtrans').onclick = translateJournal;
@@ -763,337 +764,17 @@ function viewTonight(){
   const sh = document.getElementById('subhab'); if (sh) sh.ontoggle = () => { subOpen = sh.open; };
   view.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { const dt = trackDate(), id = b.dataset.sub; setHabitMark(dt, id, habitMark(dt, id) === 'o' ? '' : 'o'); subOpen = true; viewTonight(); });
   bindWake(viewTonight);
-  view.querySelectorAll('[data-dw]').forEach(b => b.onclick = () => { adjustDayWander(trackDate(), +b.dataset.dw); viewTonight(); });
-  if (timer.running) runPhase(0);
-}
-function fmt(s){ return `${pad(Math.floor(s/60))}:${pad(s%60)}`; }
-const DEFAULT_MANTRAS = [
-  '安心していられますように',
-  '心がおだやかでありますように',
-  '自分にやさしくいられますように',
-  'ありのままの自分を受け入れられますように',
-  'いま、つらさを感じている',
-  'つらさは、誰にでもあるもの',
-  'いまの自分に、思いやりを向けよう',
-  '変えられないことは、受け入れる',
-  '変えられることは、変えていく',
-  'その違いを、見きわめられますように'
-];
-const SC4 = [
-  'いまは、つらいときだ',
-  'つらさは、誰の人生にもあるもの',
-  'この瞬間、自分にやさしくいよう',
-  'いまの自分に必要な思いやりを、自分に向けられますように'
-];
-const MANTRA_CATS = [
-  { key:'sc4',    name:'セルフコンパッション', lead:'4行を1呼吸に1行ずつ、順に唱える' },
-  { key:'kind',   name:'やさしさ',   lead:'自分に慈しみを向ける言葉' },
-  { key:'hard',   name:'つらいとき', lead:'うまくいかないときに唱える言葉' },
-  { key:'accept', name:'受け入れる', lead:'変えられることと変えられないことを見分ける言葉' },
-  { key:'own',    name:'自分の言葉', lead:'本や自分で見つけた言葉' }
-];
-const allCats = () => MANTRA_CATS.concat(S.mantraCats || []);
-const catOf = k => allCats().find(c => c.key === k) || { key:k, name:'自分の言葉', lead:'' };
-const defaultCat = i => i < 4 ? 'kind' : i < 7 ? 'hard' : 'accept';
-function mantras(){
-  if (!S.mantras) S.mantras = DEFAULT_MANTRAS.map((t,i) => ({ id:'m'+i, text:t, on: i < 4, cat: defaultCat(i) }));
-  S.mantras.forEach(m => { if (!m.cat){ const n = /^m(\d)$/.exec(m.id); m.cat = n ? defaultCat(+n[1]) : 'own'; } });
-  if (!S.settings.sc4V1){
-    S.mantras.forEach(m => m.on = false);
-    S.mantras.unshift(...SC4.map((t,i) => ({ id:'sc'+i, text:t, on:true, cat:'sc4' })));
-    S.settings.mantraOrder = 'seq'; S.settings.mantraOn = true; S.settings.sc4V1 = 1;
-    save();
-  }
-  return S.mantras;
-}
-let mantraNewCat = 'own';
-function activeMantras(){ return mantras().filter(m => m.on); }
-let mantraIdx = -1, mantraEdit = false;
-function curMantras(){
-  if (medMode() === 'jihi'){ const k = S.settings.jihiCat, a = k ? mantras().filter(m => m.cat === k) : []; return a.length ? a : activeMantras(); }
-  return activeMantras();
-}
-const mantraVisible = () => medMode() === 'jihi' && curMantras().length > 0;
-function modeSelector(){
-  const m = medMode(), cats = allCats().filter(c => mantras().some(x => x.cat === c.key)), jc = S.settings.jihiCat && cats.some(c => c.key === S.settings.jihiCat) ? S.settings.jihiCat : '';
-  return `<div class="modesel">
-    <div class="seg big" role="group" aria-label="瞑想の種類"><button data-mm="count" aria-pressed="${m==='count'}">呼吸瞑想<small>気づきを数える</small></button><button data-mm="jihi" aria-pressed="${m==='jihi'}">慈悲の瞑想<small>数えない</small></button></div>
-    ${m === 'jihi' ? `<div class="row" role="group" aria-label="唱える言葉"><span class="small muted">唱える言葉</span><button class="chip sm" data-jc="" aria-pressed="${!jc}">いつものマントラ</button>${cats.map(c => `<button class="chip sm" data-jc="${c.key}" aria-pressed="${jc===c.key}">${esc(c.name)}</button>`).join('')}</div>` : ''}
-  </div>`;
-}
-function nextMantra(){
-  const a = curMantras(); if (!a.length) return '';
-  if (S.settings.mantraOrder === 'rand' && a.length > 1){ let j; do { j = Math.floor(Math.random()*a.length); } while (j === mantraIdx); mantraIdx = j; }
-  else mantraIdx = (mantraIdx + 1) % a.length;
-  return a[mantraIdx].text;
-}
-function showMantra(text){
-  const el = document.getElementById('mantra'); if (!el) return;
-  el.classList.remove('in'); void el.offsetWidth; el.textContent = text; if (text) el.classList.add('in');
-}
-function mantraSettings(){
-  const ms = mantras(), on = S.settings.mantraOn !== false, n = ms.filter(m => m.on).length;
-  return `<details class="mset" ${mantraEdit?'open':''} id="mset">
-    <summary><span>マントラ（慈悲の瞑想）</span><span class="small muted">${true ? `${[...new Set(ms.filter(m => m.on).map(m => catOf(m.cat).name))].join('・') || 'なし'}・${n}個` : 'オフ'}</span></summary>
-    <div class="setrow"><span class="small">順番</span><div class="seg" role="group" aria-label="順番"><button data-mo="seq" aria-pressed="${S.settings.mantraOrder!=='rand'}">上から順に</button><button data-mo="rand" aria-pressed="${S.settings.mantraOrder==='rand'}">ランダム</button></div></div>
-    <p class="hint">使う言葉にチェックを入れます。吸い始めるたびに、次の言葉に切り替わります。カテゴリー名のボタンで、そのカテゴリーだけを使うように一度に切り替えられます。</p>
-    <div class="row" role="group" aria-label="カテゴリーで選ぶ">${allCats().map(c => { const items = ms.filter(m => m.cat === c.key), onN = items.filter(m => m.on).length; return items.length ? `<button class="chip sm" data-mcat="${c.key}" aria-pressed="${onN === items.length && onN === n}">${c.name}だけ</button>` : ''; }).join('')}</div>
-    ${allCats().map(c => { const items = ms.filter(m => m.cat === c.key); if (!items.length) return ''; const onN = items.filter(m => m.on).length; return `<div class="mcat">
-      <div class="mcat-h"><b>${c.name}</b><span class="small muted">${c.lead}</span><button class="linkbtn" data-mall="${c.key}">${onN === items.length ? 'すべて外す' : 'すべて使う'}</button>${c.user ? `<button class="linkbtn" data-mset-del="${c.key}">${pendingDelete===c.key?'もう一度押すと削除':'まとまりを削除'}</button>` : ''}</div>
-      <div class="mlist">${items.map(m => `<div class="mitem"><label><input type="checkbox" data-mon="${m.id}" ${m.on?'checked':''}><span>${esc(m.text)}</span></label><button class="linkbtn" data-mdel="${m.id}" aria-label="削除">${pendingDelete===m.id?'削除する':'×'}</button></div>`).join('')}</div>
-    </div>`; }).join('')}
-    <form class="dcol" id="mt-add">
-      <div class="row" role="group" aria-label="追加するカテゴリー"><span class="small muted">追加先</span>${allCats().map(c => `<button type="button" class="chip sm" data-mnc="${c.key}" aria-pressed="${mantraNewCat===c.key}">${c.name}</button>`).join('')}</div>
-      <div class="row" style="flex-wrap:nowrap"><input type="text" id="mt-new" placeholder="言葉を追加（本のマントラなど）" maxlength="60"><button class="btn" style="flex:none">追加</button></div>
-    </form>
-    <div class="bulk">
-      <b class="small">文章をまとめて登録</b>
-      <p class="hint">本の写真の文字を長押し（または「テキスト認識表示」）でコピーし、下に貼り付けます。1行が1呼吸ぶんです。空いた行で区切ると、いくつかのまとまりを一度に登録できます。「マントラ１」のような見出しの行は、まとまりの名前になります。</p>
-      <input type="text" id="bk-name" placeholder="まとまりの名前（例：慈愛の言葉）" maxlength="20">
-      <textarea id="bk-text" placeholder="ここに貼り付け"></textarea>
-      <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="bk-replace" checked style="width:auto">今までのマントラを消して入れ替える</label>
-      <button class="btn primary" id="bk-add" style="align-self:flex-start">この内容で登録して使う</button>
-    </div>
-    <p class="hint">追加・登録した言葉は、この端末の中だけに保存され、GitHubには上がりません。</p>
-  </details>`;
-}
-function bindMantra(){
-  const d = document.getElementById('mset'); if (!d) return;
-  d.ontoggle = () => { mantraEdit = d.open; };
-  view.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { S.settings.mantraOrder = b.dataset.mo; mantraIdx = -1; save(); VIEWS[current](); });
-  view.querySelectorAll('[data-mon]').forEach(c => c.onchange = () => { const m = mantras().find(x => x.id === c.dataset.mon); if (m){ m.on = c.checked; mantraIdx = -1; save(); VIEWS[current](); } });
-  view.querySelectorAll('[data-mcat]').forEach(b => b.onclick = () => { const k = b.dataset.mcat; mantras().forEach(m => m.on = m.cat === k); mantraIdx = -1; save(); toast(`「${catOf(k).name}」だけを使います`); VIEWS[current](); });
-  view.querySelectorAll('[data-mall]').forEach(b => b.onclick = () => { const k = b.dataset.mall, items = mantras().filter(m => m.cat === k), all = items.every(m => m.on); items.forEach(m => m.on = !all); mantraIdx = -1; save(); VIEWS[current](); });
-  view.querySelectorAll('[data-mnc]').forEach(b => b.onclick = () => { mantraNewCat = b.dataset.mnc; view.querySelectorAll('[data-mnc]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-  view.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => {
-    const id = b.dataset.mdel;
-    if (pendingDelete === id){ S.mantras = mantras().filter(x => x.id !== id); pendingDelete = null; mantraIdx = -1; save(); }
-    else pendingDelete = id;
-    VIEWS[current]();
-  });
-  const ba = document.getElementById('bk-add');
-  if (ba) ba.onclick = () => {
-    const raw = document.getElementById('bk-text').value.replace(/\r/g, '');
-    const head = /^\s*(マントラ|まんとら|mantra)\s*[0-9０-９]+\s*$/i;
-    const blocks = raw.split(/\n\s*\n/).map(b => b.split('\n').map(x => x.trim()).filter(Boolean)).filter(b => b.length);
-    const sets = blocks.map((ls, bi) => {
-      let name = '';
-      if (head.test(ls[0])) name = ls.shift().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\s+/g, '');
-      const parts = (ls.length > 1 ? ls : (ls[0] || '').split(/(?<=。)/)).map(x => x.trim()).filter(Boolean).slice(0, 12);
-      return { name, parts };
-    }).filter(x => x.parts.length);
-    if (!sets.length){ toast('先に文章を貼り付けてください'); return; }
-    const base = document.getElementById('bk-name').value.trim(), rep = document.getElementById('bk-replace').checked;
-    if (rep){ S.mantras = []; S.mantraCats = []; S.settings.jihiCat = null; }
-    else mantras().forEach(m => m.on = false);
-    let total = 0;
-    sets.forEach((st, i) => {
-      const key = 'u' + Date.now() + '-' + i;
-      const name = st.name || (sets.length > 1 ? `${base || 'マントラ'}${i + 1}` : (base || `まとまり${(S.mantraCats || []).length + 1}`));
-      S.mantraCats = (S.mantraCats || []).concat([{ key, name, lead:`${st.parts.length}行を1呼吸に1行ずつ`, user:true }]);
-      st.parts.forEach((t, j) => mantras().push({ id:key + '-' + j, text:t, on:true, cat:key }));
-      total += st.parts.length;
-    });
-    S.settings.mantraOrder = 'seq'; S.settings.mantraOn = true; mantraIdx = -1; mantraEdit = true;
-    save(); toast(`${sets.length}つのまとまり（${total}行）を${rep ? '入れ替えて' : ''}登録しました`); VIEWS[current]();
-  };
-  view.querySelectorAll('[data-mset-del]').forEach(b => b.onclick = () => {
-    const k = b.dataset.msetDel;
-    if (pendingDelete === k){ S.mantras = mantras().filter(m => m.cat !== k); S.mantraCats = (S.mantraCats || []).filter(c => c.key !== k); pendingDelete = null; mantraIdx = -1; save(); toast('まとまりを削除しました'); }
-    else pendingDelete = k;
-    VIEWS[current]();
-  });
-  document.getElementById('mt-add').onsubmit = e => {
-    e.preventDefault(); const v = document.getElementById('mt-new').value.trim(); if (!v) return;
-    mantras().push({ id:'m'+Date.now(), text:v, on:true, cat:mantraNewCat }); save(); mantraEdit = true; toast(`「${catOf(mantraNewCat).name}」に追加しました`); VIEWS[current]();
-  };
-}
-let bsetOpen = false, bsetOpen2 = false;
-function breathSummary(){
-  const b = breath(), p = BREATH_PRESETS.find(x => x.i===b.i && x.h===b.h && x.e===b.e);
-  const slot = Object.fromEntries(SLOTS)[timer.running ? timer.slot : (medSlot || autoSlot())];
-  const on = S.settings.mantraOn !== false && activeMantras().length;
-  const cats = on ? [...new Set(activeMantras().map(m => catOf(m.cat).name))].join('・') : 'なし';
-  return `<div class="bsum"><span>${p ? p.name + ' ' : ''}<b class="mono">${patLabel(b)}</b>・${slot}・マントラ：${cats}</span><button class="linkbtn" id="bs-open" ${timer.running?'disabled':''}>変える</button></div>`;
-}
-function breathSettings(){
-  const b = breath(), slot = timer.running ? timer.slot : (medSlot || autoSlot()), lock = timer.running ? 'disabled' : '';
-  return `<div class="bset">
-    <div class="row" role="group" aria-label="呼吸パターン">${BREATH_PRESETS.map(p => `<button class="chip sm" data-bp="${p.i}-${p.h}-${p.e}" aria-pressed="${b.i===p.i&&b.h===p.h&&b.e===p.e}" ${lock}>${p.name}<span class="mono"> ${p.i}-${p.h}-${p.e}</span></button>`).join('')}</div>
-    <div class="steppers">${[['i','吸う'],['h','止める'],['e','吐く']].map(([k,l]) => `<div class="stp"><span>${l}</span><button data-st="${k}" data-dv="-1" ${lock} aria-label="${l}を1秒短く">−</button><b class="mono">${b[k]}<small>秒</small></b><button data-st="${k}" data-dv="1" ${lock} aria-label="${l}を1秒長く">＋</button></div>`).join('')}</div>
-    <div class="row" role="group" aria-label="時間帯"><span class="small muted">時間帯</span>${SLOTS.map(([k,l]) => `<button class="chip sm" data-slot="${k}" aria-pressed="${slot===k}" ${lock}>${l}</button>`).join('')}</div>
-  </div>`;
-}
-function todaySessions(d){
-  const ss = (d && d.sessions) || [];
-  if (!ss.length) return '';
-  const lab = Object.fromEntries(SLOTS);
-  return `<div class="sesslist"><span class="eyebrow">今日の瞑想　戻りの回数はあとから直せます</span>${ss.map((x,i) => `<div class="sess edit"><span class="mono">${pad(new Date(x.at).getHours())}:${pad(new Date(x.at).getMinutes())}</span><span>${lab[x.slot]||''}</span><span class="mono">${x.min}分</span>${isJihi(x) ? '<span class="jtag">慈悲</span>' : `<span class="wedit"><button data-sw="${i}" data-dv="-1" aria-label="戻りの回数を1回減らす">−</button><b class="mono">${x.wander}</b><button data-sw="${i}" data-dv="1" aria-label="戻りの回数を1回増やす">＋</button></span>`}</div>`).join('')}</div>`;
-}
-function bindBreath(){
-  view.querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { const [i,h,e] = b.dataset.bp.split('-').map(Number); S.settings.breath = {i,h,e}; save(); viewTonight(); });
-  view.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const br = breath(), k = b.dataset.st, min = k === 'h' ? 0 : 2; br[k] = Math.max(min, Math.min(12, br[k] + (+b.dataset.dv))); save(); viewTonight(); });
-  view.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { medSlot = b.dataset.slot; viewTonight(); });
-  const wp = document.getElementById('wplus'), wm = document.getElementById('wminus');
-  const upd = () => { const c = document.getElementById('wcount'); if (c) c.textContent = timer.wander; if (wm) wm.disabled = !timer.wander; saveTimer(); };
-  if (wp) wp.onclick = () => { if (!timer.running) return; timer.wander = (timer.wander||0) + 1; upd(); try { navigator.vibrate && navigator.vibrate(15); } catch(e){} };
-  const pad = document.getElementById('tappad');
-  if (pad) pad.addEventListener('pointerdown', e => {
-    e.preventDefault(); if (!timer.running) return;
-    timer.wander = (timer.wander||0) + 1; upd();
-    pad.classList.remove('hit'); void pad.offsetWidth; pad.classList.add('hit');
-    try { navigator.vibrate && navigator.vibrate(15); } catch(err){}
-  });
-  if (wm) wm.onclick = () => { if (timer.wander > 0){ timer.wander--; upd(); } };
-  view.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
-    const x = (peek(TODAY).sessions || [])[+b.dataset.sw]; if (!x) return;
-    x.wander = Math.max(0, x.wander + (+b.dataset.dv)); save(); viewTonight();
-  });
+
+
 }
 
-let actx = null;
-function bell(times, vol){
-  try{
-    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
-    for (let k = 0; k < times; k++){
-      const t0 = actx.currentTime + 0.05 + k*2.6;
-      [[528,1],[792,.5],[1056,.25]].forEach(([f,a]) => {
-        const o = actx.createOscillator(), g = actx.createGain();
-        o.frequency.value = f; o.type = 'sine';
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(vol*a, t0 + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 4);
-        o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + 4.1);
-      });
-    }
-  }catch(e){}
-}
-function chime(){ bell(3, 0.4); }
 function haptic(){
   // Android などは Vibration API、iPhone（iOS 18 以降）はスイッチ部品の触覚フィードバックを使う
   try { if (navigator.vibrate && navigator.vibrate([300,150,300,150,600])) return; } catch(e){}
   const l = document.getElementById('hap'); if (!l) return;
   [0,250,500,900,1150,1400].forEach(t => setTimeout(() => { try { l.click(); } catch(e){} }, t));
 }
-async function keepAwake(){
-  try { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch(e){ wake = null; }
-}
-function tick(){
-  if (!timer.running) return;
-  const c = document.getElementById('clock'); if (c) c.textContent = fmt(elapsedSec());
-}
-function startTicking(){
-  clearInterval(timer.iv);
-  timer.iv = setInterval(tick, 500);
-  tick();
-}
-const isStandalone = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-function iosTimerUrl(sec){
-  const name = encodeURIComponent('夜のノート瞑想'), mins = Math.ceil(sec/60);
-  if (isStandalone()) return 'shortcuts://run-shortcut?name=' + name + '&input=text&text=' + mins;
-  // Safariで開いているときは、タイマー開始後にこのページへ自動で戻る
-  const back = location.origin + location.pathname + '#tonight';
-  return 'shortcuts://x-callback-url/run-shortcut?name=' + name + '&input=text&text=' + mins + '&x-success=' + encodeURIComponent(back);
-}
-async function toggleTimer(){
-  if (timer.running){
-    timer.running = false; clearInterval(timer.iv); clearTimeout(timer.phaseT);
-    try { wake && wake.release(); } catch(e){} wake = null;
-    saveTimer(); viewTonight(); return;
-  }
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e){}
-  try { actx = actx || new (window.AudioContext||window.webkitAudioContext)(); actx.resume(); } catch(e){}
-  keepAwake();
-  timer.wander = 0;
-  timer.pat = {...breath()}; timer.slot = medSlot || autoSlot(); timer.mode = 'count'; mantraIdx = -1;
-  timer.running = true;
-  timer.startAt = Date.now();
-  timer.startDay = TODAY;
-  saveTimer();
-  startTicking();
-  viewTonight();
-}
-function runPhase(i){
-  clearTimeout(timer.phaseT);
-  if (!timer.running || !mantraVisible()) return;
-  const ph = phases(); const [, sec] = ph[i % ph.length];
-  if (i % ph.length === 0) showMantra(nextMantra());
-  timer.phaseT = setTimeout(() => runPhase(i+1), sec*1000);
-}
-function stopTimer(){
-  timer.running = false; clearInterval(timer.iv); clearTimeout(timer.phaseT);
-  try { wake && wake.release(); } catch(e){} wake = null;
-  saveTimer();
-}
-function finishTimer(){
-  const sec = elapsedSec(), mins = Math.round(sec / 6) / 10, dayKey = timer.startDay || TODAY;
-  stopTimer();
-  if (sec < 10){ timer.wander = 0; timer.startAt = 0; toast('10秒未満だったので記録しませんでした'); if (current === 'tonight') viewTonight(); return; }
-  const dd = day(dayKey);
-  dd.med = Math.round(((dd.med || 0) + mins) * 10) / 10;
-  const jihi = timer.mode === 'jihi', slot = timer.slot || autoSlot();
-  (dd.sessions = dd.sessions || []).push(jihi ? { at: Date.now(), min: mins, sec, pat: timer.pat || {...breath()}, slot, mode: 'jihi', wander: 0 } : { at: Date.now(), min: mins, sec, pat: timer.pat || {...breath()}, slot, wander: timer.wander || 0 });
-  if (jihi) postTrack = { day: dayKey, slot };
-  else S.pendingEntry = { day: dayKey, idx: dd.sessions.length - 1 };
-  timer.wander = 0; timer.startAt = 0;
-  save();
-  toast(jihi ? `${fmtDur(sec)}の慈悲の瞑想を記録しました` : `${fmtDur(sec)}の瞑想を記録しました`);
-  if (current === 'tonight') viewTonight();
-}
-function endEarly(){
-  if (!timer.running) return;
-  finishTimer();
-}
-let postTrack = null;
-const SLOT_HABITS = { morning:['b-sleep'], noon:['b-meal'], night:['b-meal','b-move'] };
-function postTrackPanel(){
-  const p = postTrack, ids = p.all ? BASE_HABITS.map(b => b.id) : (SLOT_HABITS[p.slot] || SLOT_HABITS.night);
-  const label = { morning:'朝の瞑想のあとに', noon:'昼の瞑想のあとに', night:'夜の瞑想のあとに' }[p.slot] || '瞑想のあとに';
-  const q = { 'b-sleep':'昨夜の睡眠は？', 'b-meal':'食事は？', 'b-move':'運動は？', 'b-focus':'OBLは？' };
-  return `<div class="entry" role="group" aria-label="${label}">
-    <p class="entry-h">${label}</p>
-    <div>${ids.map(id => { const h = S.habits.find(x => x.id === id) || BASE_HABITS.find(x => x.id === id); return `<div class="habit"><span class="name">${q[id] || esc(h.name)}${areaNote(p.day, id)}</span>${oxButtons('data-pt', id, habitMark(p.day, id))}</div>`; }).join('')}</div>
-    <div class="row" style="justify-content:center">${p.all ? '' : '<button class="btn ghost small" id="pt-more">ほかの習慣もつける</button>'}<button class="btn primary" id="pt-done">完了</button></div>
-  </div>`;
-}
-function pendingSession(){
-  const p = S.pendingEntry; if (!p) return null;
-  const d = peek(p.day), x = d && d.sessions && d.sessions[p.idx];
-  return x || null;
-}
-function pendingEntryPanel(){
-  const x = pendingSession(); if (!x) return '';
-  const v = Math.max(0, Math.min(99, x.wander || 0)), tens = Math.floor(v / 10), ones = v % 10;
-  return `<div class="entry" role="group" aria-label="戻った回数の記入">
-    <div class="digits">
-      <button class="digit" data-dg="10" aria-label="十の位を1つ増やす"><b class="mono">${tens}</b><span>十の位</span></button>
-      <button class="digit" data-dg="1" aria-label="一の位を1つ増やす"><b class="mono">${ones}</b><span>一の位</span></button>
-    </div>
-    <div class="row" style="justify-content:center"><button class="btn ghost small" id="dg-zero">0にする</button><button class="btn primary" id="dg-save">この回数で記録する</button></div>
-  </div>`;
-}
-function bindPending(){
-  view.querySelectorAll('[data-dg]').forEach(b => b.onclick = () => {
-    const x = pendingSession(); if (!x) return;
-    const v = Math.max(0, Math.min(99, x.wander || 0)); let tens = Math.floor(v/10), ones = v % 10;
-    if (b.dataset.dg === '10') tens = (tens + 1) % 10; else ones = (ones + 1) % 10;
-    x.wander = tens*10 + ones; save(); viewTonight();
-  });
-  const z = document.getElementById('dg-zero'); if (z) z.onclick = () => { const x = pendingSession(); if (x){ x.wander = 0; save(); viewTonight(); } };
-  const sv = document.getElementById('dg-save'); if (sv) sv.onclick = () => { const x = pendingSession(), p = S.pendingEntry; delete S.pendingEntry; save(); if (x && p) postTrack = { day: p.day, slot: x.slot || autoSlot() }; toast(x ? `気づき ${x.wander}回・1分あたり ${(x.wander / (secOf(x) / 60)).toFixed(2)}回` : '記録しました'); viewTonight(); };
-  view.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const id = b.dataset.pt, v = b.dataset.v, dt = postTrack.day; setHabitMark(dt, id, habitMark(dt, id) === v ? '' : v); viewTonight(); });
-  const pd = document.getElementById('pt-done'); if (pd) pd.onclick = () => { postTrack = null; toast('おつかれさまでした'); viewTonight(); };
-  const pm = document.getElementById('pt-more'); if (pm) pm.onclick = () => { postTrack.all = true; viewTonight(); };
-}
-function restoreTimer(){
-  try {
-    const t = JSON.parse(localStorage.getItem(TKEY) || 'null');
-    if (!t || !t.startAt) return;
-    timer.startAt = t.startAt; timer.startDay = t.startDay; timer.wander = t.wander || 0; timer.slot = t.slot; timer.pat = t.pat; timer.mode = 'count'; timer.running = true;
-    { startTicking(); keepAwake(); if (current === 'tonight') viewTonight(); }
-  } catch(e){}
-}
+
 /* ---------- journal content ---------- */
 const FEELS = [
   {ja:'充実', en:'fulfilled'}, {ja:'安心', en:'relieved'}, {ja:'感謝', en:'grateful'}, {ja:'うれしい', en:'happy'},
@@ -1179,7 +860,7 @@ function sleepLen(dt){
 }
 const fmtLen = m => `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) + '分' : ''}`;
 function quickPanel(){
-  if (timer.running) return '';
+
   const d = peek(TODAY) || {}, sl = sleepLen(TODAY);
   const btn = (k, l) => `<div class="sbox"><button class="btn sbtn" data-sleep="${k}"><b>${l}</b><span class="mono">${d[k] || '−−:−−'}</span></button>${d[k] ? `<button class="linkbtn" data-sleepx="${k}">取り消す</button>` : ''}</div>`;
   return `<section class="panel" aria-labelledby="sq">
@@ -1229,7 +910,7 @@ function jobWeek(){
   return { days, total, done, left: total - done };
 }
 function jobPanel(){
-  if (timer.running) return '';
+
   const w = jobWeek(), d = peek(TODAY) || {}, job = d.job || {}, wd = new Date(TODAY+'T12:00').getDay(), isWk = wd >= 1 && wd <= 5;
   return `<section class="panel" aria-labelledby="sj">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 id="sj" style="margin:0">今週のJOB</h3>
@@ -1394,7 +1075,7 @@ function saveJournal(silent){
   d.savedAt = Date.now();
   save();
   if (silent === true) return;
-  toast('振り返りを保存しました'); viewTonight();
+  if (!storageFailed) toast('振り返りを保存しました'); viewTonight();
 }
 
 /* ---------- advisor ---------- */
@@ -1802,7 +1483,7 @@ function viewLearn(){
 /* ---------- life ---------- */
 function level(d){
   if (!d) return 0;
-  let s = 0; if (d.med > 0) s++; if (d.journal) s++;
+  let s = 0; if (practiced(d)) s++; if (d.journal) s++;
   if (S.habits.length && (d.habits||[]).length / S.habits.length >= 0.5) s++;
   return s;
 }
@@ -1832,7 +1513,7 @@ function sunoPrompt(d){
   return { title: d.title || `${TODAY.slice(5).replace('-', '/')}の歌`, style, lyrics: L.join('\n') };
 }
 function sunoPanel(){
-  if (timer.running || !sunoDue()) return '';
+  if (!sunoDue()) return '';
   const d = peek(TODAY) || {}, sp = sunoPrompt(d);
   return `<section class="panel" aria-labelledby="ss">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 id="ss" style="margin:0">今日の曲（Suno）</h3></div>
@@ -1845,39 +1526,30 @@ function bindSuno(){
   view.querySelectorAll('[data-scopy]').forEach(b => b.onclick = async () => { const t = document.getElementById('suno-' + b.dataset.scopy).textContent; try { await navigator.clipboard.writeText(t); toast('コピーしました'); } catch(e){ toast('コピーできませんでした'); } });
 }
 
-/* ---------- 1週間のレポート（金曜19時から） ---------- */
-function weekReportDue(){ const n = new Date(), wd = n.getDay(); return (wd === 5 && n.getHours() >= 19) || wd === 6 || wd === 0; }
+/* ---------- 1週間のレポート（記録タブ） ---------- */
 function weekStats(ws){
   const days = weekDays(ws).filter(dt => dt <= TODAY), dd = dt => peek(dt) || {};
-  const sess = days.flatMap(dt => dd(dt).sessions || []), cs = countSess(sess);
+
   const hab = BASE_HABITS.map(h => { const c = { o:0, t:0, x:0, r:0 }; days.forEach(dt => { const m = habitMark(dt, h.id); if (c[m] != null) c[m]++; }); return { ...h, c }; });
   const emo = {}, bySlot = {}; let pos = 0, neg = 0;
   days.forEach(dt => Object.entries(dd(dt).emo || {}).forEach(([k, x]) => (x.e || []).forEach(e => { emo[e] = (emo[e] || 0) + 1; if (EMO_POS.includes(e)) pos++; else { neg++; bySlot[k] = (bySlot[k] || 0) + 1; } })));
   const scores = days.map(dt => ({ dt, v: dd(dt).score, t: dd(dt).title })).filter(x => x.v != null);
   const jw = (() => { let total = 0, done = 0; weekDays(ws).slice(0, 5).forEach(dt => { const d = dd(dt); if (d.jobOff) return; total += 4; done += Object.keys(d.job || {}).length; }); return { total, done }; })();
   const w = (S.weeks || {})[ws], tasks = w ? w.tasks.map(t => ({ t, o: days.filter(x => (t.marks || {})[x] === 'o').length, tr: days.filter(x => (t.marks || {})[x] === 't').length, x: days.filter(x => (t.marks || {})[x] === 'x').length })) : [];
-  return { ws, days, sess, pm: perMin(cs), medMin: Math.round(sess.reduce((a, x) => a + secOf(x), 0) / 60), morning: days.filter(dt => medDone(dt,'morning')).length, night: days.filter(dt => medDone(dt,'night')).length,
+  return { ws, days, practices:practiceTotals(days.map(dd)),
     hab, emo, pos, neg, bySlot, scores, jw, tasks, hiitSets: days.reduce((a, dt) => a + ((peek(dt) || {}).hiit || []).reduce((b, h) => b + h.sets, 0), 0), hiitDays: days.filter(hiitDone).length,
     tries: days.map(dt => dd(dt).try).filter(Boolean), minds: days.map(dt => learnText(dd(dt).learnId)).filter(Boolean) };
 }
 function weekReportHTML(ws){
-  const st = weekStats(ws), prev = weekStats(ymd(addDays(new Date(ws+'T12:00'), -7))), md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
+  const st = weekStats(ws), md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
   const avg = st.scores.length ? Math.round(st.scores.reduce((a, x) => a + x.v, 0) / st.scores.length) : null;
   const best = st.scores.slice().sort((a, b) => b.v - a.v)[0], worst = st.scores.slice().sort((a, b) => a.v - b.v)[0];
   const topEmo = Object.entries(st.emo).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const slotName = Object.fromEntries(EMO_ALL), hardSlot = Object.entries(st.bySlot).sort((a, b) => b[1] - a[1])[0];
-  const weakest = st.hab.filter(h => h.id !== 'b-focus').map(h => ({ ...h, sc: h.c.o + h.c.t * 0.5 })).sort((a, b) => a.sc - b.sc)[0];
-  const tips = [];
-  if (hardSlot && hardSlot[1] >= 2) tips.push(`ネガティブな気分は「${slotName[hardSlot[0]]}」に多めでした（${hardSlot[1]}回）。その前の時間に、深呼吸1回や水を飲むなどの小さな切り替えを決めておくと楽になります。`);
-  if (weakest && st.days.length >= 3) tips.push(`いちばん○が少なかったのは「${weakest.name}」（○${weakest.c.o} △${weakest.c.t}）。来週のウィークリータスクを、ここの小さな実験にするのがおすすめです。`);
-  if (st.pm != null && prev.pm != null) tips.push(st.pm < prev.pm ? `1分あたりの気づきが ${prev.pm.toFixed(2)} → ${st.pm.toFixed(2)} に減りました。集中が続くようになっています。` : `1分あたりの気づきは ${prev.pm.toFixed(2)} → ${st.pm.toFixed(2)}。増えるのは「気づく力」が上がったサインでもあります。回数より、毎日座ることを優先で。`);
-  if (st.jw.total && st.jw.done < st.jw.total) tips.push(`JOBは ${st.jw.done}/${st.jw.total}。チェック忘れがあれば、週のマスから付けておきましょう。`);
-  if (st.neg > st.pos * 2 && st.neg >= 4) tips.push('ネガティブな気分のラベルが多い週でした。休日のお題で「セルフコンパッション・レター」を書くと、自分を責める気持ちが和らぎます。');
   const row = (l, v) => `<div class="wr-row"><span>${l}</span><span>${v}</span></div>`;
   return `<div class="wrep">
     ${row('JOB', `<b class="mono">${st.jw.done}</b>/${st.jw.total} 区分`)}
     ${row('点数', avg == null ? '−' : `平均 <b class="mono">${avg}</b>点${best ? `　最高 ${md(best.dt)} ${best.v}点${best.t ? '「' + esc(best.t) + '」' : ''}` : ''}${worst && worst !== best ? `　最低 ${md(worst.dt)} ${worst.v}点` : ''}`)}
-    ${row('瞑想', `${st.sess.length}回・${st.medMin}分（朝${st.morning}日・夜${st.night}日）　1分あたりの気づき <b class="mono">${st.pm == null ? '−' : st.pm.toFixed(2)}</b>${prev.pm != null ? `<small class="muted">（先週 ${prev.pm.toFixed(2)}）</small>` : ''}`)}
+    ${row('実施回数', practiceSummary(st.practices))}
     ${row('習慣', st.hab.map(h => `${h.name} ○${h.c.o}${h.id === 'b-focus' ? '' : ` △${h.c.t}`} ×${h.c.x}${h.id === 'b-focus' && h.c.r ? ` 休${h.c.r}` : ''}`).join('　'))}
     ${st.tasks.length ? row('ウィークリータスク', st.tasks.map(x => `【${esc(x.t.name)}】${taskResult(x.o,x.tr,x.x)}`).join('　')) : ''}
     ${row('感情', Object.keys(st.emo).length ? `ポジ ${st.pos}・ネガ ${st.neg}　多かった気分：${topEmo.map(([e, n]) => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</b>${n}`).join('・')}` : '−')}
@@ -1887,18 +1559,16 @@ function weekReportHTML(ws){
     }).join('')}
     ${st.tries.length ? row('トライ', st.tries.map(esc).join('<br>')) : ''}
     ${st.minds.length ? row('心に残った', st.minds.map(esc).join('<br>')) : ''}
-    ${tips.length ? `<div class="wr-tips"><b>来週へのヒント</b><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
   </div>`;
 }
-let wrOpen = false;
-function weekReportPanel(force){
-  if (timer.running || (!force && !weekReportDue())) return '';
+function weekReportPanel(){
+
   const ws = weekKey(new Date(TODAY+'T12:00')), days = weekDays(ws);
   return `<section class="panel wrpanel" aria-labelledby="wr">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 id="wr" style="margin:0">今週のレポート</h3><span class="small muted mono">${fmtMD(ws)}〜${fmtMD(days[6])}</span></div>
     ${weekReportHTML(ws)}
     <div class="row" style="gap:8px"><button class="btn" data-wrdoc="${ws}" style="flex:1">Wordで出力（印刷用）</button><button class="btn" data-wrup style="flex:1">Claude用にドライブへ保存</button></div>
-    <p class="small muted" style="margin:0">同期するたびに、週のまとめがGoogleドライブの「${WEEK_FOLDER}」に自動で保存されます。毎週金曜の夜、Claudeがそれを読んでフィードバックします。${S.settings.gWeekUp ? `（最後に保存：${(t => `${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}`)(new Date(S.settings.gWeekUp))}）` : ''}</p>
+    <p class="small muted" style="margin:0">同期するたびに、週のまとめがGoogleドライブの「${WEEK_FOLDER}」に自動で保存されます。${S.settings.gWeekUp ? `（最後に保存：${(t => `${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}`)(new Date(S.settings.gWeekUp))}）` : ''}</p>
   </section>`;
 }
 function bindWeekReport(){
@@ -1953,12 +1623,12 @@ async function exportMonthDocx(k, btn, wk){
     out.push(P(`作成日：${TODAY.replace(/-/g,'/')}`, { size:18, color:'777777', after:200 }));
     // 概要
     const act = days.filter(dt => active(peek(dt))), scores = days.map(dt => dd(dt).score).filter(v => v != null);
-    const sess = days.flatMap(dt => dd(dt).sessions || []), cs = countSess(sess), pm = perMin(cs);
+
     out.push(P('概要', { h: D.HeadingLevel.HEADING_1 }));
     [ `記録した日：${act.length}日 / ${days.length}日`,
       `点数の平均：${scores.length ? Math.round(scores.reduce((a, v) => a + v, 0) / scores.length) + '点（' + scores.length + '日分）' : '−'}`,
-      `瞑想：${sess.length}回・合計${Math.round(sess.reduce((a, x) => a + secOf(x), 0) / 60)}分（呼吸瞑想の1分あたりの気づき ${pm == null ? '−' : pm.toFixed(2)}回）`,
-      `朝の瞑想 ${days.filter(dt => medDone(dt,'morning')).length}日・夜の瞑想 ${days.filter(dt => medDone(dt,'night')).length}日`,
+      practiceSummary(practiceTotals(days.map(dd))),
+
       `睡眠：平均 ${(() => { const ls = days.map(sleepLen).filter(v => v != null); return ls.length ? fmtLen(Math.round(ls.reduce((a, v) => a + v, 0) / ls.length)) + '（' + ls.length + '日分）' : '−'; })()}`,
       `感情ラベリング：${days.reduce((a, dt) => a + Object.values(dd(dt).emo || {}).reduce((b, x) => b + (x.e || []).length, 0) + (dd(dt).labels || []).length, 0)}回（${(() => { const c = {}; days.forEach(dt => { Object.values(dd(dt).emo || {}).forEach(x => (x.e || []).forEach(e => c[e] = (c[e] || 0) + 1)); (dd(dt).labels || []).forEach(l => c[l.e] = (c[l.e] || 0) + 1); }); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([e, n]) => e + n).join('・') || '−'; })()}）` ].forEach(t => out.push(P('・' + t)));
     // 習慣
@@ -1977,9 +1647,9 @@ async function exportMonthDocx(k, btn, wk){
     }
     // 日ごとの記録
     out.push(P('日ごとの記録', { h: D.HeadingLevel.HEADING_1 }));
-    const drows = days.map(dt => { const d = dd(dt), c = countSess(d.sessions), sec = (d.sessions || []).reduce((a, x) => a + secOf(x), 0), r = perMin(c);
-      return [md(dt), d.score ?? '', d.title || '', d.wake || '', d.bed || '', ...BASE_HABITS.map(h => MARK[habitMark(dt, h.id)] || ''), MARK[wkMark(dt)] || '', sec ? Math.round(sec / 60) + '分' : '', r == null ? '' : r.toFixed(2)]; });
-    out.push(table(['日付','点数','タイトル','起床','就寝','食事','睡眠','運動','タスク','瞑想','気づき/分'], drows, [1250,500,2420,600,600,540,540,540,720,640,920]));
+    const drows = days.map(dt => { const d = dd(dt);
+      return [md(dt), d.score ?? '', d.title || '', d.wake || '', d.bed || '', ...BASE_HABITS.map(h => MARK[habitMark(dt, h.id)] || ''), MARK[wkMark(dt)] || '', ...practiceTotals([d]).map(n => n || '')]; });
+    out.push(table(['日付','点数','タイトル','起床','就寝','食事','睡眠','運動','タスク','慈悲','呼吸'], drows, [1250,500,2420,600,600,540,540,540,720,640,920]));
     // 一日の振り返り
     const jdays = days.filter(dt => dd(dt).journal || emoLines(dd(dt)).length);
     if (jdays.length){
@@ -2019,7 +1689,7 @@ function viewLife(){
   const ds = Object.values(S.days);
   const nights = ds.filter(active).length;
   const streak = streakOf(active);
-  const medMin = ds.reduce((a,d) => a + (d.med||0), 0);
+  const [jihiCount, breathCount] = practiceTotals(ds);
   // heatmap: 12 weeks, columns = weeks starting Monday
   const now = base(); const dow = (now.getDay()+6)%7;
   const start = addDays(now, -dow - 7*11);
@@ -2045,20 +1715,18 @@ function viewLife(){
     <div class="stats">
       <div class="stat"><div class="v">${Object.keys(S.days).filter(k => k.slice(0,7) === TODAY.slice(0,7) && active(S.days[k])).length}<small>日</small></div><div class="k">今月 記録した日</div></div>
       <div class="stat"><div class="v">${nights}<small>日</small></div><div class="k">続けた日の合計</div></div>
-      <div class="stat"><div class="v">${(medMin/60).toFixed(1)}<small>時間</small></div><div class="k">瞑想した時間</div></div>
+      <div class="stat"><div class="v">${jihiCount+breathCount}<small>回</small></div><div class="k">慈悲 ${jihiCount}回・呼吸 ${breathCount}回</div></div>
       <div class="stat"><div class="v">${S.learns.length}<small>件</small></div><div class="k">積み上げた学び</div></div>
     </div>
     <section class="panel">
-      <div class="row" style="justify-content:space-between"><h3>直近12週</h3><span class="small muted">瞑想・振り返り・習慣</span></div>
+      <div class="row" style="justify-content:space-between"><h3>直近12週</h3><span class="small muted">慈悲・呼吸・振り返り・習慣</span></div>
       <div class="heat-wrap"><div class="heat">${cells}</div></div>
       <div class="legend">少<i style="background:var(--heat0)"></i><i style="background:color-mix(in srgb,var(--accent) 30%,var(--heat0))"></i><i style="background:color-mix(in srgb,var(--accent) 62%,var(--heat0))"></i><i style="background:var(--accent)"></i>多</div>
     </section>
-    ${weekReportPanel(true)}
+    ${weekReportPanel()}
     ${monthReportPanel()}
     ${habitYearPanel()}
-    ${medLogPanel()}
-    ${wanderYearPanel()}
-    ${medStatsPanel()}
+
     <section class="panel">
       <div class="row" style="justify-content:space-between"><h3>調子の波（30日）</h3><span class="small muted">5 = いい日</span></div>
       ${pts.length > 1 ? `<svg class="spark" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="直近30日の調子の推移">
@@ -2073,7 +1741,7 @@ function viewLife(){
       <h3>設定</h3>
       <div class="setrow"><label for="simple-on">シンプルモード</label><input type="checkbox" id="simple-on" switch ${isSimple()?'checked':''}></div>
       <p class="small muted">オンにすると、「今日」タブは毎日やることだけになります。アドバイスは土日だけ、説明文は最小限、ウィークリータスクは2つまでになります。</p>
-      <p class="small muted">瞑想は時間を決めずに始め、「瞑想を終える」までの時間を記録します。考えごとに気づいて呼吸に戻るたびに画面をタップします。時間帯（朝・昼・夜）は時刻から自動で記録します。</p>
+
       <div class="setrow">
         <label for="reset-hour">1日の切り替え時刻</label>
         <select id="reset-hour">${[0,1,2,3,4,5,6].map(h=>`<option value="${h}" ${RESET===h?'selected':''}>${h}:00</option>`).join('')}</select>
@@ -2087,6 +1755,8 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v87 オフライン保存と再接続時の同期に対応。慈悲・呼吸をチェックで記録</li>
+            <li>v86 週末のレポートの自動表示と「来週へのヒント」を終了。週の記録は「記録」タブで確認できます。</li>
             <li>v85 成長トラッキングを食事・睡眠・運動に絞り、音楽と手書きの履歴を非表示に変更</li>
             <li>v84 「平日／休日」の切り替えと「今日のお題」を非表示に変更</li>
             <li>v83 一日の振り返りをH・A・R・Mの4欄に変更</li>
@@ -2117,7 +1787,7 @@ function viewLife(){
       </details>
     </section>
   </div>`;
-  view.querySelectorAll('[data-wy]').forEach(b => b.onclick = () => { wyMode = b.dataset.wy; viewLife(); });
+
   bindMonthReport();
   bindWeekReport();
   view.querySelectorAll('[data-hy]').forEach(b => b.onclick = () => { hyYear = (hyYear || base().getFullYear()) + (+b.dataset.hy); viewLife(); });
@@ -2125,11 +1795,8 @@ function viewLife(){
   document.getElementById('reset-hour').onchange = e => {
     S.settings.resetHour = RESET = +e.target.value; save(); refreshDay(); header(); toast(`切り替え時刻を${RESET}:00にしました`);
   };
-  view.querySelectorAll('[data-sel]').forEach(el => el.onchange = () => { breath()[el.dataset.sel] = +el.value; save(); bsetOpen2 = true; viewLife(); });
-  const bp = document.getElementById('bpreset'); if (bp) bp.onchange = () => { if (!bp.value) return; const [i,h,e] = bp.value.split('-').map(Number); S.settings.breath = {i,h,e}; save(); bsetOpen2 = true; toast(`呼吸を ${i}-${h}-${e} にしました`); viewLife(); };
-  const b2 = document.getElementById('bset2'); if (b2){ b2.open = bsetOpen2; b2.ontoggle = () => { bsetOpen2 = b2.open; }; }
-  bindMantra();
-  document.getElementById('simple-on').onchange = e => { S.settings.simple = e.target.checked; bsetOpen = false; save(); toast(e.target.checked ? 'シンプルモードにしました' : 'すべての機能を表示します'); viewLife(); };
+
+  document.getElementById('simple-on').onchange = e => { S.settings.simple = e.target.checked; save(); toast(e.target.checked ? 'シンプルモードにしました' : 'すべての機能を表示します'); viewLife(); };
   document.getElementById('theme').onclick = () => {
     const cur = document.documentElement.dataset.theme;
     const next = cur === 'dark' ? 'light' : cur === 'light' ? '' : 'dark';
@@ -2138,30 +1805,12 @@ function viewLife(){
     viewLife();
   };
 }
-function dayWander(d){ if (!d) return null; const ss = countSess(d.sessions); if (!ss.length && d.wanderExtra == null) return null; return ss.reduce((a,x) => a + x.wander, 0) + (d.wanderExtra || 0); }
-function dayMedMin(d){ return d ? (d.sessions || []).reduce((a,x) => a + x.min, 0) : 0; }
-function adjustDayWander(date, dv){
-  const d = day(date), ss = countSess(d.sessions);
-  if (dv > 0) d.wanderExtra = (d.wanderExtra || 0) + 1;
-  else if (d.wanderExtra > 0) d.wanderExtra--;
-  else { const last = [...ss].reverse().find(x => x.wander > 0); if (last) last.wander--; else if (!ss.length) d.wanderExtra = 0; }
-  save();
-}
-function wanderRow(){
-  const v = dayWander(peek(trackDate()));
-  const week = [...Array(7)].map((_,i) => dayWander(peek(ymd(addDays(base(), -i-1))))).filter(x => x != null);
-  const avg = week.length ? (week.reduce((a,x) => a + x, 0) / week.length).toFixed(1) : '−';
-  return `<div class="habit wrow">
-    <span class="name">戻りの回数<span class="wwhen">直近7日の平均 ${avg}回</span></span>
-    <span class="wedit big"><button data-dw="-1" aria-label="1回減らす">−</button><b class="mono">${v == null ? '−' : v}</b><button data-dw="1" aria-label="1回増やす">＋</button></span>
-  </div>`;
-}
-let wyMode = 'rate';
+
 let hyYear = null;
 function habitYearPanel(){
   const y = hyYear || base().getFullYear();
   const dim = m => new Date(y, m + 1, 0).getDate();
-  const MEDY = [{ id:'med-m', name:'朝の瞑想', mk: k => medDone(k,'morning') ? 'o' : '' }, { id:'med-n', name:'夜の瞑想', mk: k => medDone(k,'night') ? 'o' : '' }];
+  const MEDY = PRACTICES.map(([kind,name]) => ({id:'med-'+kind, name, mk:dt => practiceCount(peek(dt),kind) ? 'o' : ''}));
   const SUBY = SUB_HABITS.map(h => ({ id:h.id, name:h.name, mk: k => habitMark(k, h.id) === 'o' ? 'o' : '' }));
   const WKY = [{ id:'wk', name:'ウィークリータスク', ox:true, mk: k => { const w = (S.weeks || {})[weekKey(new Date(k+'T12:00'))], ms = w ? w.tasks.map(t => (t.marks || {})[k]).filter(Boolean) : []; return ['o','t','x'].find(v => ms.includes(v)) || ''; } }];
   const tables = BASE_HABITS.concat(WKY, MEDY).map(bh => {
@@ -2192,110 +1841,30 @@ function habitYearPanel(){
     <p class="hint">縦が日、横が月です。いちばん下の「○△」は、その月に○か△をつけた日数です。</p>
   </section>`;
 }
-function wanderYearPanel(){
-  const end = weekStart(base()), weeks = [];
-  for (let i = 51; i >= 0; i--){
-    const ws = addDays(end, -7*i); let sum = 0, days = 0, min = 0;
-    for (let j = 0; j < 7; j++){ const d = peek(ymd(addDays(ws, j))), v = dayWander(d); if (v != null){ sum += v; days++; min += d ? countSess(d.sessions).reduce((a,x) => a + secOf(x) / 60, 0) : 0; } }
-    weeks.push({ ws, v: days ? (wyMode === 'count' ? sum / days : (min ? sum / min : null)) : null });
-  }
-  const has = weeks.filter(w => w.v != null);
-  const head = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>戻りの回数（1年）</h3><span class="small muted">週ごとの平均</span></div>
-    <div class="seg" role="group" aria-label="単位"><button data-wy="count" aria-pressed="${wyMode==='count'}">1日あたり</button><button data-wy="rate" aria-pressed="${wyMode==='rate'}">1分あたり</button></div></div>`;
-  if (!has.length) return `<section class="panel">${head}<p class="muted small">瞑想で戻りの回数を記録すると、ここに1年分の変化が週ごとに並びます。</p></section>`;
-  const W = 320, H = 130, L = 26, B = 20, T = 10, bw = (W - L - 4) / 52;
-  const mx = Math.max(...has.map(w => w.v)), top = wyMode === 'rate' ? Math.max(0.5, Math.ceil(mx * 4) / 4) : Math.max(4, Math.ceil(mx / 2) * 2);
-  const Y = v => T + (1 - v / top) * (H - T - B);
-  const tl = v => wyMode === 'rate' ? (+v.toFixed(2)).toString() : v;
-  const bars = weeks.map((w,i) => w.v == null ? '' : `<rect x="${(L + i*bw + 1).toFixed(1)}" y="${Y(w.v).toFixed(1)}" width="${(bw-2).toFixed(1)}" height="${(H - B - Y(w.v)).toFixed(1)}" rx="1.5" fill="${i === 51 ? 'var(--accent)' : 'var(--moon)'}"><title>${ymd(w.ws).slice(5).replace('-','/')}の週 ${w.v.toFixed(1)}</title></rect>`).join('');
-  const ticks = [0, top/2, top].map(v => `<text x="0" y="${Y(v)+3}">${tl(v)}</text><line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 3"/>`).join('');
-  let months = '', lastM = weeks[0].ws.getMonth(), lastX = -99;
-  weeks.forEach((w,i) => { const m = w.ws.getMonth(), x = L + i*bw; if (m !== lastM){ lastM = m; if (x - lastX >= 40 && i < 50){ months += `<text x="${x.toFixed(1)}" y="${H-4}">${m+1}月</text>`; lastX = x; } } });
-  const avg = a => { const x = a.filter(w => w.v != null); return x.length ? x.reduce((s,w) => s + w.v, 0) / x.length : null; };
-  const f = v => v == null ? '−' : v.toFixed(wyMode === 'rate' ? 2 : 1);
-  const r4 = avg(weeks.slice(-4)), p4 = avg(weeks.slice(-8,-4)), y = avg(weeks);
-  const firstLog = has[0];
-  return `<section class="panel">${head}
-    <svg class="spark" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="過去52週の戻りの回数の推移">${ticks}${bars}${months}</svg>
-    <div class="stats3"><div><span class="k">直近4週</span><b class="mono">${f(r4)}</b></div><div><span class="k">その前の4週</span><b class="mono">${f(p4)}</b></div><div><span class="k">1年の平均</span><b class="mono">${f(y)}</b></div></div>
-    <p class="hint">${ymd(firstLog.ws).replace(/-/g,'/')}の週から記録があります。週ごとの上下より、数か月単位の流れを見てください。</p>
-  </section>`;
-}
-function wanderTrend(all){
-  const byDay = {}; all.forEach(x => (byDay[x.date] = byDay[x.date] || []).push(x));
-  const pts = Object.keys(byDay).sort().slice(-30).map(k => ({ date:k, v: perMin(byDay[k]) })).filter(p => p.v != null);
-  if (pts.length < 2) return '';
-  const W = 300, H = 110, L = 30, B = 18, T = 8;
-  const vals = pts.map(p => p.v), top = Math.max(0.5, Math.ceil(Math.max(...vals) * 4) / 4);
-  const X = i => L + i * (W - L - 8) / (pts.length - 1), Y = v => T + (1 - v / top) * (H - T - B);
-  const path = vals.map((v,i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
-  const ticks = [0, top/2, top].map(v => `<text x="0" y="${Y(v)+3}">${+v.toFixed(2)}</text><line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 3"/>`).join('');
-  const avg = a => a.length ? a.reduce((s,x) => s + x, 0) / a.length : 0;
-  const half = Math.floor(vals.length / 2), first = avg(vals.slice(0, half)), last = avg(vals.slice(half));
-  return `<div><div class="row" style="justify-content:space-between"><span class="small" style="font-weight:500">1分あたりの気づき（最近${pts.length}日）</span><span class="small muted">前半 ${first.toFixed(2)} → 後半 ${last.toFixed(2)}</span></div>
-    <svg class="spark" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="日ごとの1分あたりの気づき回数の推移">
-      ${ticks}
-      <path d="${path}" fill="none" stroke="var(--moon)" stroke-width="1.8" stroke-linejoin="round"/>
-      ${vals.map((v,i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="${i === vals.length-1 ? 3.5 : 2.2}" fill="${i === vals.length-1 ? 'var(--accent)' : 'var(--moon)'}"><title>${pts[i].date.slice(5).replace('-','/')} ${v.toFixed(2)}</title></circle>`).join('')}
-      <text x="${L}" y="${H-2}">${pts[0].date.slice(5).replace('-','/')}</text><text x="${W-30}" y="${H-2}">${pts[pts.length-1].date.slice(5).replace('-','/')}</text>
-    </svg></div>`;
-}
+
 function hiitLogPanel(){
   const keys = Object.keys(S.days).filter(k => (S.days[k].hiit || []).length).sort().reverse().slice(0, 14);
   if (!keys.length) return '';
   return `<section class="panel"><h3>HIITログ</h3><div class="mtab"><div class="mrow mh log"><span>日付</span><span>負荷</span><span>セット</span><span></span></div>
     ${keys.map(k => { const hs = S.days[k].hiit, dd = new Date(k+'T12:00'); return `<div class="mrow log"><span>${dd.getMonth()+1}/${dd.getDate()}（${WD[dd.getDay()]}）</span><span>${hs.map(h => esc(h.name)).join('・')}</span><span class="mono"><b>${hs.reduce((a, h) => a + h.sets, 0)}</b></span><span></span></div>`; }).join('')}</div></section>`;
 }
-function medLogPanel(){
-  const keys = Object.keys(S.days).filter(k => countSess(S.days[k].sessions).length).sort().reverse().slice(0, 14);
-  if (!keys.length) return '';
-  const lab = Object.fromEntries(SLOTS);
-  return `<section class="panel"><h3>瞑想ログ</h3>
-    <div class="mtab"><div class="mrow mh log"><span>日付</span><span>時間</span><span>気づき</span><span>1分あたり</span></div>
-    ${keys.map(k => { const ss = countSess(S.days[k].sessions), sec = ss.reduce((a,x) => a + secOf(x), 0), w = ss.reduce((a,x) => a + (x.wander || 0), 0), dd = new Date(k+'T12:00');
-      return `<div class="mrow log"><span>${dd.getMonth()+1}/${dd.getDate()}（${WD[dd.getDay()]}）<small class="muted"> ${ss.map(x => lab[x.slot] || '').join('・')}</small></span><span class="mono">${fmtDur(sec)}</span><span class="mono">${w}回</span><span class="mono"><b>${(w / (sec / 60)).toFixed(2)}</b></span></div>`; }).join('')}</div>
-    <p class="hint">呼吸瞑想の、日ごとの合計です（直近14日）。1分あたり＝気づきの回数 ÷ 瞑想した分数。</p>
-  </section>`;
-}
-function medStatsPanel(){
-  const all = [];
-  Object.keys(S.days).sort().forEach(k => (S.days[k].sessions || []).forEach(x => all.push({ ...x, date:k })));
-  const jihiAll = all.filter(isJihi), jMin = jihiAll.reduce((a,x) => a + x.min, 0);
-  all.splice(0, all.length, ...all.filter(x => !isJihi(x)));
-  const jihiLine = jihiAll.length ? `<p class="small" style="margin:0">慈悲の瞑想　<b class="mono">${jihiAll.length}</b>回・合計 <b class="mono">${Math.round(jihiAll.reduce((a,x) => a + secOf(x), 0) / 60)}</b>分<span class="muted">（数えないので、気づきの集計には入りません）</span></p>` : '';
-  if (!all.length && jihiAll.length) return `<section class="panel"><h3>瞑想のバリエーション</h3>${jihiLine}</section>`;
-  if (!all.length) return `<section class="panel"><h3>瞑想のバリエーション</h3><p class="muted small">「今日」タブで呼吸のリズムや時間帯を変えて瞑想すると、ここで比べられます。</p></section>`;
-  const pm = arr => { const v = perMin(arr); return v == null ? '−' : v.toFixed(2); };
-  const group = keyFn => { const g = {}; all.forEach(x => (g[keyFn(x)] = g[keyFn(x)] || []).push(x)); return Object.entries(g).sort((a,b) => b[1].length - a[1].length); };
-  const lab = Object.fromEntries(SLOTS);
-  const table = (title, rows, labFn) => `<div class="mtab"><div class="mrow mh"><span>${title}</span><span>回数</span><span>合計</span><span>1分あたり</span></div>
-    ${rows.map(([k, arr]) => `<div class="mrow"><span>${labFn(k)}</span><span class="mono">${arr.length}</span><span class="mono">${Math.round(arr.reduce((a,x)=>a+secOf(x),0)/60)}分</span><span class="mono">${pm(arr)}</span></div>`).join('')}</div>`;
-  const recent = all.slice(-5).reverse();
-  return `<section class="panel">
-    <div class="row" style="justify-content:space-between"><h3>瞑想のバリエーション</h3><span class="small muted">呼吸瞑想 全${all.length}回</span></div>
-    ${jihiLine}
-    ${wanderTrend(all)}
-    ${table('時間帯', group(x => x.slot), k => lab[k] || k)}
-    <div class="sesslist"><span class="eyebrow">最近の5回</span>${recent.map(x => `<div class="sess"><span class="mono">${x.date.slice(5).replace('-','/')}</span><span>${lab[x.slot]||''}</span><span class="mono">${fmtDur(secOf(x))}</span><span>気づき <b class="mono">${x.wander}</b>・<b class="mono">${pm([x])}</b>/分</span></div>`).join('')}</div>
-    <p class="hint">戻りの回数は、考えごとに気づいて呼吸に戻れた回数です。少ないほど良いとは限らないので、同じ条件で続けたときの変化を見ます。</p>
-  </section>`;
-}
+
 /* ---------- data handover ---------- */
 const APP_ID = 'hibi-note';
 function dataSummary(d){
   const days = Object.values(d.days || {});
-  const used = Object.keys(d.days || {}).filter(k => { const x = d.days[k]; return x && (x.journal || x.med || (x.habits||[]).length || (x.sessions||[]).length); }).sort();
+  const used = Object.keys(d.days || {}).filter(k => { const x = d.days[k]; return x && (x.journal || practiced(x) || (x.habits||[]).length || (x.sessions||[]).length); }).sort();
   return {
     days: used.length, from: used[0] || null, to: used[used.length-1] || null,
     learns: (d.learns || []).length,
-    sessions: days.reduce((a,x) => a + ((x && x.sessions) || []).length, 0),
+    sessions: practiceTotals(days).reduce((a,b) => a+b,0),
     weeks: Object.values(d.weeks || {}).filter(w => w.tasks && w.tasks.length).length,
     habits: (d.habits || []).length
   };
 }
 const fmtDate = k => k ? k.replace(/-/g,'/') : '−';
 function summaryList(sm){
-  return `<ul class="dsum"><li><span>期間</span><b class="mono">${fmtDate(sm.from)} 〜 ${fmtDate(sm.to)}</b></li><li><span>記録した日</span><b class="mono">${sm.days}日</b></li><li><span>学び</span><b class="mono">${sm.learns}件</b></li><li><span>瞑想</span><b class="mono">${sm.sessions}回</b></li><li><span>週タスク</span><b class="mono">${sm.weeks}週分</b></li></ul>`;
+  return `<ul class="dsum"><li><span>期間</span><b class="mono">${fmtDate(sm.from)} 〜 ${fmtDate(sm.to)}</b></li><li><span>記録した日</span><b class="mono">${sm.days}日</b></li><li><span>学び</span><b class="mono">${sm.learns}件</b></li><li><span>慈悲・呼吸</span><b class="mono">${sm.sessions}回</b></li><li><span>週タスク</span><b class="mono">${sm.weeks}週分</b></li></ul>`;
 }
 function backupText(){ return JSON.stringify({ app: APP_ID, version: 1, exportedAt: new Date().toISOString(), data: S }); }
 function backupName(){ return `hibi-note-${ymd(new Date())}.json`; }
@@ -2310,16 +1879,29 @@ const SYNC_SETTING_KEYS = ['resetHour','breath','mantraOn','mantraOrder','sc4V1'
 let gWeekOK = false, gWeekAt = 0;
 let _snap = null, gToken = null, gExp = 0, gFileId = null, gBusy = false, gTimer = null, gState = 'off';
 function metaOf(st){ const m = {}; SYNC_META_KEYS.forEach(k => m[k] = st[k]); m.settings = {}; SYNC_SETTING_KEYS.forEach(k => m.settings[k] = (st.settings || {})[k]); return m; }
+function daySnapshot(d){
+  const {practice,...rest} = d || {};
+  return JSON.stringify(rest);
+}
+const blankDay = daySnapshot(emptyDay());
 function snapOf(st){
   const map = o => Object.fromEntries(Object.entries(o || {}).map(([k,v]) => [k, JSON.stringify(v)]));
-  return { days: map(st.days), weeks: map(st.weeks), learns: Object.fromEntries((st.learns || []).map(l => [l.id, JSON.stringify(l)])), meta: JSON.stringify(metaOf(st)) };
+  // チェックの変更だけで、別端末の日記を上書きしない。
+  const days = {};
+  for (const [date,d] of Object.entries(st.days || {})){
+    days[date] = daySnapshot(d);
+  }
+  return { days, weeks: map(st.weeks), learns: Object.fromEntries((st.learns || []).map(l => [l.id, JSON.stringify(l)])), meta: JSON.stringify(metaOf(st)) };
 }
 function markChanges(){
   const now = Date.now(), cur = snapOf(S);
   S._u = S._u || { days:{}, weeks:{}, learns:{}, meta:0 };
   S._tomb = S._tomb || { learns:{} };
   if (_snap){
-    for (const k in cur.days) if (cur.days[k] !== _snap.days[k]) S._u.days[k] = now;
+    for (const k in cur.days) if (cur.days[k] !== _snap.days[k]){
+      if (!_snap.days[k] && cur.days[k] === blankDay) continue;
+      S._u.days[k] = now;
+    }
     for (const k in cur.weeks) if (cur.weeks[k] !== _snap.weeks[k]) S._u.weeks[k] = now;
     for (const k in cur.learns) if (cur.learns[k] !== _snap.learns[k]) S._u.learns[k] = now;
     for (const k in _snap.learns) if (!(k in cur.learns)) S._tomb.learns[k] = now;
@@ -2338,12 +1920,19 @@ function mergeState(L, R){
       out[field] = {}; out._u = out._u || { days:{}, weeks:{}, learns:{}, meta:0 };
       keys.forEach(k => {
         const lu = (Lu[ufield] || {})[k] || 0, ru = (Ru[ufield] || {})[k] || 0;
-        const useR = R[field] && k in R[field] && (!(L[field] && k in L[field]) || ru > lu);
+        const useR = R[field] && k in R[field] && (!(L[field] && k in L[field]) || ru > lu ||
+          (field === 'days' && ru === lu && L.days[k]?.practice && daySnapshot(L.days[k]) === blankDay));
         out[field][k] = JSON.parse(JSON.stringify(useR ? R[field][k] : L[field][k]));
         out._u[ufield][k] = Math.max(lu, ru);
       });
     };
     pick('days','days'); pick('weeks','weeks');
+    for (const [dt,d] of Object.entries(out.days)){
+      for (const [kind] of PRACTICES){
+        const l = L.days?.[dt]?.practice?.[kind], r = R.days?.[dt]?.practice?.[kind];
+        if (l || r) (d.practice ||= {})[kind] = !r || (l && l.at >= r.at) ? l : r;
+      }
+    }
     const tomb = Object.assign({}, (R._tomb || {}).learns, (L._tomb || {}).learns);
     for (const k in (R._tomb || {}).learns || {}) tomb[k] = Math.max(tomb[k] || 0, R._tomb.learns[k]);
     const byId = {};
@@ -2366,9 +1955,10 @@ function mergeState(L, R){
 }
 function gReady(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
 function loadGis(){
-  if (gReady() || !S.settings.gClientId || document.getElementById('gis')) return;
+  if (!navigator.onLine || gReady() || !S.settings.gClientId || document.getElementById('gis')) return;
   const sc = document.createElement('script'); sc.id = 'gis'; sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
-  sc.onload = () => setGState(gToken ? 'ok' : 'need');
+  sc.onload = () => { if (!gReady()) sc.remove(); setGState(tokenValid() ? 'ok' : 'need'); };
+  sc.onerror = () => { sc.remove(); setGState('need'); };
   document.head.appendChild(sc);
 }
 const tokenValid = () => gToken && Date.now() < gExp - 60000;
@@ -2385,13 +1975,17 @@ function requestToken(){
   });
 }
 async function gfetch(url, opt){
-  const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + gToken }, (opt || {}).headers) }));
+  const r = await fetch(url, Object.assign({signal:AbortSignal.timeout?.(30000)}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + gToken }, (opt || {}).headers) }));
   if (r.status === 401){ gToken = null; throw new Error('auth'); }
   if (!r.ok) throw new Error('http' + r.status);
   return r;
 }
 async function syncNow(){
-  if (gBusy || !tokenValid()) return;
+  if (gBusy) return false;
+  if (!S.settings.gClientId) return false;
+  clearTimeout(gTimer);
+  if (!navigator.onLine || !tokenValid()){ setGState('need'); return false; }
+  let sent = -1, retry = false;
   gBusy = true; setGState('busy');
   try {
     if (!gFileId){
@@ -2399,15 +1993,17 @@ async function syncNow(){
       const j = await r.json(); gFileId = (j.files && j.files[0] && j.files[0].id) || null;
     }
     let remote = null;
-    if (gFileId){ const r = await gfetch(`https://www.googleapis.com/drive/v3/files/${gFileId}?alt=media`); const j = await r.json(); remote = j && j.data ? j.data : null; }
+    if (gFileId){ const r = await gfetch(`https://www.googleapis.com/drive/v3/files/${gFileId}?alt=media`); const j = await r.json(); if (!j?.data) throw Error('Invalid Drive file'); remote = j.data; }
     markChanges();
     if (remote){
+      if (!remote.days || !Array.isArray(remote.learns)) throw Error('Invalid Drive data');
       const merged = mergeState(S, remote);
       S = merged; RESET = S.settings.resetHour ?? 2;
     }
-    if (S.sample && !remote){ gBusy = false; setGState('ok'); return; }
+    if (S.sample && !remote){ setGState('need'); toast('サンプルを終了すると同期できます'); return false; }
     S.sample = false;
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+    persist();
+    sent = revision;
     _snap = snapOf(S);
     const body = JSON.stringify({ app: APP_ID, version: 1, exportedAt: new Date().toISOString(), data: S });
     if (gFileId){
@@ -2418,14 +2014,28 @@ async function syncNow(){
       const r = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method:'POST', headers:{ 'Content-Type':'multipart/related; boundary=' + bd }, body: mp });
       gFileId = (await r.json()).id;
     }
-    S.settings.gLastSync = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
-    setGState('ok');
+    S.settings.gLastSync = Date.now();
+    dirty = sent !== revision;
+    persist();
+    setGState(dirty ? 'pending' : 'ok');
+
     if (gWeekOK && Date.now() - gWeekAt > 5 * 60000){ gWeekAt = Date.now(); uploadWeekSummary().catch(() => { gWeekAt = 0; }); }
     const typing = document.activeElement && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName);
-    if (!typing && !timer.running){ refreshDay(); header(); VIEWS[current](); }
+    if (!typing && !dirty && !view.querySelector("[data-unsaved]")){ refreshDay(); header(); VIEWS[current](); }
+    return !dirty;
   } catch(e){
-    setGState(tokenValid() ? 'error' : 'need');
-  } finally { gBusy = false; }
+    retry = !!tokenValid();
+    setGState(retry ? 'error' : 'need');
+    return false;
+  } finally {
+    gBusy = false;
+    if (navigator.onLine && tokenValid() && (retry || (sent >= 0 && sent !== revision))){
+      clearTimeout(gTimer);
+      gTimer = setTimeout(syncNow, retry ? 30000 : 1000);
+    }
+  }
+
+
 }
 /* 週のまとめを、Googleドライブの普通のファイルとして保存（Claudeのスケジュールタスクが読む） */
 const WEEK_FOLDER = '日々のノート_週のまとめ';
@@ -2452,7 +2062,7 @@ async function uploadWeekSummary(ws){
   S.settings.gWeekUp = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
 }
 function weekSummaryText(ws){
-  const st = weekStats(ws), prev = weekStats(ymd(addDays(new Date(ws+'T12:00'), -7))), days = weekDays(ws);
+  const st = weekStats(ws), days = weekDays(ws);
   const md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; }, dd = dt => peek(dt) || {};
   const avg = st.scores.length ? Math.round(st.scores.reduce((a, x) => a + x.v, 0) / st.scores.length) : null;
   const L = [];
@@ -2460,7 +2070,7 @@ function weekSummaryText(ws){
   L.push('## 数字', '');
   L.push(`- JOB：${st.jw.done}/${st.jw.total} 区分`);
   L.push(`- 点数：平均 ${avg ?? '−'}点（${st.scores.map(x => `${md(x.dt)} ${x.v}`).join('、') || '記録なし'}）`);
-  L.push(`- 瞑想：${st.sess.length}回・${st.medMin}分（朝${st.morning}日・夜${st.night}日）／1分あたりの気づき ${st.pm == null ? '−' : st.pm.toFixed(2)}（先週 ${prev.pm == null ? '−' : prev.pm.toFixed(2)}）`);
+  L.push(`- ${practiceSummary(st.practices)}`);
   L.push(`- 習慣：${st.hab.map(h => `${h.name} ○${h.c.o} △${h.c.t} ×${h.c.x}${h.c.r ? ` 休${h.c.r}` : ''}`).join('／')}`);
   L.push(`- ウィークリータスク：${st.tasks.length ? st.tasks.map(x => `${x.t.area ? AREA_NAME[x.t.area] : ''}【${x.t.name}】${taskResult(x.o,x.tr,x.x)}`).join('／') : 'なし'}`);
   L.push(`- 感情ラベル：ポジ ${st.pos}・ネガ ${st.neg}（多い順：${Object.entries(st.emo).sort((a, b) => b[1] - a[1]).map(([e, n]) => e + n).join('・') || 'なし'}）`);
@@ -2473,7 +2083,7 @@ function weekSummaryText(ws){
     L.push(`### ${md(dt)}${d.score != null ? ` ${d.score}点` : ''}${d.title ? `「${d.title}」` : ''}`);
     f('習慣', BASE_HABITS.map(h => `${h.name}${MARK[habitMark(dt, h.id)] || '−'}`).join(' '));
     const j = d.job ? Object.keys(d.job).length : 0; if (j || d.jobOff) f('JOB', d.jobOff ? '休み' : `${j}/4区分`);
-    const ss = d.sessions || []; if (ss.length) f('瞑想', ss.map(x => `${Object.fromEntries(SLOTS)[x.slot] || ''}${fmtDur(secOf(x))}${isJihi(x) ? '（慈悲）' : `・気づき${x.wander}`}`).join('、'));
+    PRACTICES.forEach(([k,name]) => { const n = practiceCount(d,k); if (n) f(name,n+'回'); });
     emoLines(d).forEach(x => f('感情', x));
     reflectionRows(d).forEach(([label,v]) => f(label,v)); f('明日やること', d.next); f('障害', d.obs); f('対策', d.obsDo);
     Object.entries(d.topics || {}).forEach(([k, v]) => f(`お題（${(TOPICS[k] || {}).name || k}）`, v));
@@ -2482,27 +2092,44 @@ function weekSummaryText(ws){
   });
   return L.join('\n');
 }
-function scheduleSync(){ if (!S.settings.gClientId || !tokenValid()) { if (S.settings.gClientId) setGState('need'); return; } clearTimeout(gTimer); gTimer = setTimeout(syncNow, 3000); }
+function scheduleSync(){
+  clearTimeout(gTimer);
+  if (!S.settings.gClientId || !navigator.onLine || !tokenValid()){ setGState('need'); return; }
+  setGState('pending');
+  gTimer = setTimeout(syncNow, 3000);
+}
+function reconnect(){
+  if (!S.settings.gClientId) return;
+  if (!navigator.onLine){ setGState('offline'); return; }
+  if (tokenValid()) syncNow();
+  else { loadGis(); setGState('need'); }
+}
+window.addEventListener('offline', () => { clearTimeout(gTimer); setGState('offline'); });
+window.addEventListener('online', reconnect);
 async function gTap(){
+  if (!navigator.onLine){ toast('接続が戻ると同期を再開します'); return; }
   if (!S.settings.gClientId){ go('life'); return; }
   if (tokenValid()){ syncNow(); return; }
   if (!gReady()){ loadGis(); toast('準備中です。もう一度押してください'); return; }
-  try { await requestToken(); await syncNow(); toast('Googleドライブと同期しました'); }
+  try { await requestToken(); if (await syncNow()) toast('Googleドライブと同期しました'); }
   catch(e){ setGState('need'); toast('Googleにつながりませんでした。もう一度押してください'); }
 }
 function setGState(st){
+  if (!navigator.onLine) st = 'offline';
+  else if (st === 'ok' && dirty) st = 'pending';
+  if (storageFailed) st = 'storage';
   gState = st;
   const b = document.getElementById('gsync'); if (!b) return;
-  if (!S.settings.gClientId){ b.hidden = true; return; }
+  if (!S.settings.gClientId && !storageFailed && navigator.onLine){ b.hidden = true; return; }
   b.hidden = false;
   const t = S.settings.gLastSync ? new Date(S.settings.gLastSync) : null;
   const tm = t ? `${pad(t.getHours())}:${pad(t.getMinutes())}` : '';
-  const label = { busy:'同期中…', ok:`同期済 ${tm}`, need:'Googleで同期', error:'同期エラー', off:'Googleで同期' }[st] || 'Googleで同期';
+  const label = { storage:'端末保存エラー', offline:dirty?'オフライン・未同期':'オフライン', pending:'同期待ち', busy:'同期中…', ok:`同期済 ${tm}`, need:dirty?'未同期・Googleで同期':'Googleで同期', error:'同期再試行待ち', off:'Googleで同期' }[st] || 'Googleで同期';
   b.textContent = label; b.className = 'gsync ' + st;
 }
 function syncPanel(){
   const id = S.settings.gClientId || '', t = S.settings.gLastSync ? new Date(S.settings.gLastSync) : null;
-  return `<div class="dstep"><span class="qn">G</span><div><h3>Googleドライブで自動同期</h3><p class="hint">iPadとPCで同じ記録を使えます。記録はあなたのGoogleドライブのアプリ専用の場所にだけ保存されます。つながっている間は記録するたびに自動で保存し、ログインが切れたら画面右上の「Googleで同期」を1回押します。</p></div></div>
+  return `<div class="dstep"><span class="qn">G</span><div><h3>Googleドライブで自動同期</h3><p class="hint">iPadとPCで同じ記録を使えます。記録は端末に保存し、接続が戻ると同期します。認証が切れた場合は「Googleで同期」を押してください。</p></div></div>
     <label class="f sub">クライアントID<input type="text" id="g-id" value="${esc(id)}" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
     <div class="row"><button class="btn" id="g-save">IDを保存</button>${id ? `<button class="btn primary" id="g-now">Googleで同期</button>` : ''}</div>
     ${id ? `<p class="small muted">最後の同期：${t ? t.toLocaleString('ja-JP') : 'まだ同期していません'}</p>` : ''}`;
@@ -2594,7 +2221,7 @@ function go(tab){
   if (tab === 'learn') tab = 'emo';
   if (tab === 'emo' && current !== 'emo') emoOpen = null;
   if (!VIEWS[tab]) tab = 'tonight';
-  if (tab !== 'tonight' && !timer.running) document.body.classList.remove('med-on');
+
   if (tab !== 'tonight') document.body.classList.remove('med-on');
   current = tab; pendingDelete = null; pendingMove = false; if (tab !== 'habits'){ picking = false; wkView = 'cur'; }
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', t.dataset.tab===tab ? 'page' : 'false'));
@@ -2612,12 +2239,12 @@ if (!S.settings.gidV1){ if (!S.settings.gClientId) S.settings.gClientId = '92980
 if (S.settings.gClientId){ loadGis(); setGState('need'); }
 const hash = location.hash.slice(1);
 go(VIEWS[hash] ? hash : 'tonight');
-restoreTimer();
+
 function onReturn(){
   if (document.visibilityState !== 'visible') return;
   if (refreshDay()){ header(); go(current); toast('新しい日になりました'); }
-  if (timer.running){ tick(); keepAwake(); }
-  if (tokenValid()) syncNow(); else if (S.settings.gClientId) setGState('need');
+
+  reconnect();
 }
 document.addEventListener('visibilitychange', onReturn);
 window.addEventListener('pageshow', onReturn);
@@ -2626,6 +2253,13 @@ setInterval(() => { const a = document.activeElement; if (a && /TEXTAREA|INPUT/.
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h]) go(h); });
 </script>
 
-<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(async () => {
+  await navigator.serviceWorker.ready;
+  const cacheName = 'yoru-note-'+APP_VERSION;
+  if (await caches.has(cacheName) && localStorage.getItem(KEY+'-ready') !== APP_VERSION){
+    localStorage.setItem(KEY+'-ready',APP_VERSION);
+    toast('オフラインで使えるようになりました');
+  }
+}).catch(()=>{if(navigator.onLine) toast("オフラインの準備に失敗しました。再度開いてください")})}</script>
 </body>
 </html>
