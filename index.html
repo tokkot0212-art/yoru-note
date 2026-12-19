@@ -388,7 +388,8 @@ body.med-on #sample-banner{display:none}
 .hygrid i.now{outline:1.5px solid var(--fg);outline-offset:0}
 .hylegend{justify-content:flex-start;gap:6px;flex-wrap:wrap}
 .hylegend i{width:11px;height:11px;display:inline-block;margin-left:6px}
-.ver{font-size:.68rem;color:var(--muted);opacity:.6;text-align:center;margin:0}
+.top-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px}
+.ver{font-size:.75rem;color:var(--muted);white-space:nowrap}
 body.med-on .ver{display:none}
 .bulk{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 .bulk textarea{min-height:110px}
@@ -458,7 +459,9 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 @media(max-width:540px){
   header.top{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center}
   header.top>div:first-child{display:contents}
-  #greet{grid-column:1/-1;grid-row:2;font-size:clamp(1.13rem,5.8vw,1.5rem)}
+  .top-meta{display:contents}
+  .ver{grid-column:1/-1;grid-row:1}
+  #greet{grid-column:1/-1;grid-row:3;font-size:clamp(1.13rem,5.8vw,1.5rem)}
   .hright .moon{width:24px;height:24px}
 }
 </style>
@@ -466,7 +469,10 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <div class="app">
   <header class="top">
     <div>
-      <div class="eyebrow mono" id="today-label"></div>
+      <div class="top-meta">
+        <span class="eyebrow mono" id="today-label"></span>
+        <span class="ver mono" id="ver"></span>
+      </div>
       <h1 id="greet">今日もおつかれさまでした</h1>
     </div>
     <div class="hright"><button class="gsync" id="gsync" hidden>Googleで同期</button><div class="moon" aria-hidden="true"></div></div>
@@ -478,7 +484,6 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
   </div>
 
   <main id="view"></main>
-  <p class="ver mono" id="ver"></p>
 </div>
 
 <nav class="tabs" aria-label="メニュー">
@@ -493,7 +498,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v88', APP_UPDATED = '2026/12/19';
+const APP_VERSION = 'v89', APP_UPDATED = '2026/12/19';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -1934,6 +1939,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v89 バージョンと更新日を画面上部に移動</li>
             <li>v88 気分ごとに細かな感情と大切なことを記録。期間・時間帯別の統計とCSV出力を追加</li>
             <li>v87 オフライン保存と再接続時の同期に対応。慈悲・呼吸をチェックで記録</li>
             <li>v86 週末のレポートの自動表示と「来週へのヒント」を終了。週の記録は「記録」タブで確認できます。</li>
