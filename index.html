@@ -116,6 +116,27 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:
 .policy{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:.9rem}.policy ul{margin:0;padding-left:1.2em;color:var(--muted)}
 .eh{display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}.nowtag{margin-left:auto;font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
 .eslot{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.eslot.cur .eh b{color:var(--accent)}.eh{display:flex;gap:10px;align-items:baseline}.eh b{font-size:1rem}
+details.estats{display:block}
+.estats summary{cursor:pointer;font-weight:600}
+.efilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.efilters select{width:100%;min-width:0;font-size:.9rem}
+.estat{border-top:1px solid var(--line);padding:10px 0}
+.estat>div{display:grid;grid-template-columns:6em 1fr auto;gap:12px;align-items:center;font-size:.92rem}
+.estat p{margin:5px 0 0;overflow-wrap:anywhere}
+.ebar,.ebar i{height:7px;border-radius:6px;display:block}
+.ebar{background:var(--surface2)}
+.eh>b,.nowtag{flex:none}
+.edepth{display:grid;gap:10px;background:var(--surface2);border-radius:12px;padding:10px 12px;margin:4px 0}
+.edepth fieldset{min-width:0;margin:0;padding:0;border:0}
+.edepth legend,.edepth summary{font-size:.86rem;font-weight:600;padding:0}
+.edepth legend,.edepth details[open] summary{margin-bottom:7px}
+.edepth .chip{font-size:.85rem;min-height:36px;background:var(--surface)}
+.edepth .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.edepth .pos .chip[aria-pressed=true]{background:var(--good);border-color:var(--good);color:var(--bg)}
+.edepth summary{cursor:pointer;padding-block:5px}
+.edepth details:only-child{border:0}
+.edepth details{border-top:1px solid var(--line);padding-top:5px}
+.edepth summary span{font-weight:400;margin-left:6px}
 .esel{display:flex;gap:6px;flex-wrap:wrap;font-size:.85rem;font-weight:600}.esel .pos{color:var(--good)}.esel .neg{color:var(--accent)}
 .emos .chip[aria-pressed="true"].pos{background:var(--good);border-color:var(--good);color:var(--bg)}.emos .chip[aria-pressed="true"].neg{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}.sbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px}.sbtn b{font-size:1.05rem}.sbtn span{font-size:.85rem;color:var(--muted)}
 .emos{display:flex;flex-wrap:wrap;gap:6px}.emos .chip{padding:6px 10px}.emos .pos{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}.emos .neg{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
@@ -472,7 +493,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v87', APP_UPDATED = '2026/12/19';
+const APP_VERSION = 'v88', APP_UPDATED = '2026/12/19';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -873,33 +894,111 @@ const EMO_SLOTS = [['m','朝'],['b8','8時休憩'],['b10','10時休憩'],['b12',
 const EMO_ALL = EMO_SLOTS.concat([['n','昼']]);
 const curEmoSlot = () => { const h = new Date().getHours(); return h < 4 ? 'e' : h < 8 ? 'm' : h < 10 ? 'b8' : h < 12 ? 'b10' : h < 15 ? 'b12' : h < 18 ? 'b15' : 'e'; };
 let emoOpen = null;
+const EMO_DETAIL = {
+  'うれしい':['心が弾む','じんとする','満ち足りる','顔がほころぶ'],
+  '楽しい':['夢中','愉快','心が躍る','のびのび'],
+  'わくわく':['期待が膨らむ','胸が高鳴る','興味津々','やる気が湧く'],
+  '安心':['ほっとした','心強い','肩の力が抜けた','守られている'],
+  '穏やか':['ゆったり','和やか','心が静か','あたたかい'],
+  'すっきり':['晴れやか','身軽','頭が冴える','解放感'],
+  '感謝':['ありがたい','胸がいっぱい','心が温まる','支えを感じる'],
+  '誇らしい':['自信が湧く','胸を張れる','達成感','自分を認められる'],
+  '充実':['手応えがある','満足','やり切った','生き生き'],
+  '不安':['気がかり','心細い','そわそわ','落ち着かない'],
+  '焦り':['気が急く','余裕がない','もどかしい','追い詰められる'],
+  '怖い':['びくびく','身がすくむ','ぞっとする','緊張する'],
+  'いらいら':['ぴりぴり','じれったい','うんざり','むっとする'],
+  '怒り':['腹立たしい','悔しい','憤り','許せない'],
+  'もやもや':['腑に落ちない','戸惑い','迷い','割り切れない'],
+  '面倒':['気が重い','気乗りしない','億劫','うんざり'],
+  'だるい':['体が重い','ぼんやり','眠い','力が入らない'],
+  '疲れた':['ぐったり','気疲れ','へとへと','消耗した'],
+  '落ち込み':['がっかり','悲しい','むなしい','自信をなくした'],
+  'さみしい':['孤独','心細い','恋しい','ぽっかり穴があいた'],
+  '恥ずかしい':['照れくさい','気まずい','いたたまれない','きまりが悪い'],
+  '退屈':['物足りない','飽きた','張り合いがない','時間が長く感じる']
+};
+const EMO_NEEDS = ['安心','休息','つながり','理解','尊重','信頼','助け合い','自由','自分の時間','公平さ','見通し','成長','楽しさ','達成感','自分らしさ'];
+function feelingName(x,e){
+  const parts = x.detail?.[e];
+  return parts?.length ? e+'（'+parts.join('・')+'）' : e;
+}
+function needText(x){ return x.needs?.length ? '大切だったこと：'+x.needs.join('・') : ''; }
+function depthPanel(k,x){
+  const groups = (x.e || []).filter(e => Object.hasOwn(EMO_DETAIL,e)).reverse();
+  if (!groups.length && !x.needs?.length) return '';
+  const choices = (words,chosen,parent='') => `<div class="emos">${words.map(w =>
+    `<button type="button" class="chip" data-depth="${k}" data-parent="${esc(parent)}" aria-pressed="${!!chosen?.includes(w)}">${esc(w)}</button>`).join('')}</div>`;
+  return `<div class="edepth">
+    ${groups.map(e => `<fieldset class="${EMO_POS.includes(e)?'pos':'neg'}"><legend>「${esc(e)}」に近いのは？</legend>${choices(EMO_DETAIL[e],x.detail?.[e],e)}</fieldset>`).join('')}
+    <details data-needs="${k}" ${needsOpen===k?'open':''}><summary>何が大切だった？<span class="muted">${esc((x.needs || []).join('・'))}</span></summary>
+    ${choices(EMO_NEEDS,x.needs)}</details>
+  </div>`;
+}
+let needsOpen = null;
 function emoPanel(){
   const d = peek(TODAY) || {}, em = d.emo || {}, cur = curEmoSlot(), open = emoOpen || cur;
   return `<section class="panel" aria-labelledby="se">
     <h2 id="se" class="vh">感情ラベリング</h2>
-    <p class="small muted" style="margin:0">決めたタイミングで、そのときの気分に名前をつけて理由を書きます。見出しを押すと開きます。</p>
+
     ${EMO_SLOTS.concat(em.n ? [['n','昼']] : []).map(([k, l]) => { const x = em[k] || {}, sel = x.e || [];
-      const head = `<button type="button" class="eh" data-eopen="${k}" aria-expanded="${k === open}"><b>${l}</b>${sel.length ? `<span class="esel">${sel.map(e => `<span class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</span>`).join('')}</span>` : '<span class="small muted">まだ</span>'}${k === cur ? '<span class="nowtag">いま</span>' : ''}</button>`;
-      if (k !== open) return `<div class="eslot ${k === cur ? 'cur' : ''}">${head}${x.why ? `<p class="small muted" style="margin:0">${esc(x.why)}</p>` : ''}</div>`;
+      const head = `<button type="button" class="eh" data-eopen="${k}" aria-expanded="${k === open}"><b>${l}</b>${sel.length ? `<span class="esel">${sel.map(e => `<span class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(feelingName(x,e))}</span>`).join('')}</span>` : (x.needs?.length || x.why ? '' : '<span class="small muted">まだ</span>')}${k === cur ? '<span class="nowtag">いま</span>' : ''}</button>`;
+      if (k !== open) return `<div class="eslot ${k === cur ? 'cur' : ''}">${head}${x.needs?.length ? `<div class="small muted">${esc(needText(x))}</div>` : ''}${x.why ? `<p class="small muted" style="margin:0">${esc(x.why)}</p>` : ''}</div>`;
       return `<div class="eslot open ${k === cur ? 'cur' : ''}">
         ${head}
         <div class="emos">${EMO_POS.map(e => `<button class="chip sm pos" data-es="${k}" data-emo="${e}" aria-pressed="${sel.includes(e)}">${e}</button>`).join('')}</div>
         <div class="emos">${EMO_NEG.map(e => `<button class="chip sm neg" data-es="${k}" data-emo="${e}" aria-pressed="${sel.includes(e)}">${e}</button>`).join('')}</div>
-        <textarea data-ewhy="${k}" placeholder="理由（例：動画の出来を見るのが怖い。失敗したくない気持ちがある）">${esc(x.why || '')}</textarea>
+        ${depthPanel(k,x)}
+        <textarea aria-label="理由" data-ewhy="${k}" placeholder="理由（例：動画の出来を見るのが怖い。失敗したくない気持ちがある）">${esc(x.why || '')}</textarea>
       </div>`; }).join('')}
   </section>`;
 }
 function bindQuick(){
-  view.querySelectorAll('[data-eopen]').forEach(b => b.onclick = () => { const ta = view.querySelector('[data-ewhy]'); if (ta) ta.dispatchEvent(new Event('change')); emoOpen = b.dataset.eopen; const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y); });
+  view.querySelectorAll('[data-eopen]').forEach(b => b.onclick = () => { needsOpen = null; emoOpen = b.dataset.eopen; const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y); });
   view.querySelectorAll('[data-sleep]').forEach(b => b.onclick = () => { const k = b.dataset.sleep, d = day(TODAY); d[k] = hm(); save(); toast(`${k === 'wake' ? '起きた' : '寝る'}時間 ${d[k]} を記録しました`); viewTonight(); });
   view.querySelectorAll('[data-sleepx]').forEach(b => b.onclick = () => { const k = b.dataset.sleepx, d = day(TODAY); delete d[k]; save(); toast(`${k === 'wake' ? '起きた' : '寝る'}時間を取り消しました`); viewTonight(); });
   view.querySelectorAll('[data-es]').forEach(b => b.onclick = () => {
     const d = day(TODAY), k = b.dataset.es, e = b.dataset.emo; d.emo = d.emo || {}; const x = d.emo[k] = d.emo[k] || { e:[], why:'' };
-    const ta = view.querySelector(`[data-ewhy="${k}"]`); if (ta) x.why = ta.value.trim();
-    x.e = x.e.includes(e) ? x.e.filter(v => v !== e) : [...x.e, e]; save();
+    const ta = view.querySelector(`[data-ewhy="${k}"]`); if (ta) x.why = ta.value;
+    emoOpen = k;
+    x.e ||= [];
+    const adding = !x.e.includes(e);
+    if (!adding){
+      x.e = x.e.filter(v => v !== e);
+      if (x.detail) delete x.detail[e];
+    } else x.e.push(e);
+    save();
     const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y);
+    const first = view.querySelector('.edepth fieldset');
+    if (adding && first && first.getBoundingClientRect().bottom > window.innerHeight-84)
+      first.scrollIntoView({block:'center'});
   });
-  view.querySelectorAll('[data-ewhy]').forEach(t => t.onchange = () => { const d = day(TODAY), k = t.dataset.ewhy; d.emo = d.emo || {}; const x = d.emo[k] = d.emo[k] || { e:[], why:'' }; x.why = t.value.trim(); save(); toast('保存しました'); });
+  const needs = view.querySelector('[data-needs]');
+  if (needs) needs.ontoggle = () => { if (needs.isConnected) needsOpen = needs.open ? needs.dataset.needs : null; };
+  view.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => {
+    const {depth:k,parent} = b.dataset, x = day(TODAY).emo[k], word = b.textContent;
+    const list = parent ? ((x.detail ||= {})[parent] ||= []) : (x.needs ||= []);
+    const i = list.indexOf(word);
+    if (i < 0) list.push(word); else list.splice(i,1);
+    b.setAttribute('aria-pressed',String(i < 0));
+    emoOpen = k;
+    const slot = b.closest('.eslot');
+    if (parent){
+      const idx = x.e.indexOf(parent);
+      slot.querySelectorAll('.esel span')[idx].textContent = feelingName(x,parent);
+    } else {
+      needsOpen = k;
+      needs.querySelector('summary span').textContent = list.join('・');
+    }
+    save();
+    renderEmotionStats();
+  });
+  view.querySelectorAll('[data-ewhy]').forEach(t => t.oninput = () => {
+    const d = day(TODAY), k = t.dataset.ewhy;
+    const x = ((d.emo ||= {})[k] ||= {e:[]});
+    x.why = t.value;
+    save();
+  });
 }
 /* ---------- 1週間のJOB進行（20区分のカウントダウン） ---------- */
 const JOB_CP = [['10','10時休み'],['12','12時休み'],['15','15時休み'],['1730','17:30定時後']];
@@ -933,6 +1032,80 @@ function bindJob(){
     save(); toast(`今週の残り ${jobWeek().left}`); rr(); });
   const off = view.querySelector('[data-joboff]'); if (off) off.onclick = () => { const d = day(TODAY); d.jobOff = !d.jobOff; save(); rr(); };
 }
+let emotionPeriod = '7', emotionSlot = '', statsOpen = false;
+function emotionRows(){
+  const days = Object.keys(S.days).filter(dt => dt <= TODAY).sort();
+  const since = ['7','30'].includes(emotionPeriod) ? ymd(addDays(base(),1-Number(emotionPeriod))) : '';
+  const rows = [];
+  for (const dt of days){
+    if (dt < since || (emotionPeriod.includes('-') && !dt.startsWith(emotionPeriod))) continue;
+    const d = peek(dt);
+    for (const [key,label] of EMO_ALL){
+      if (emotionSlot && emotionSlot !== key) continue;
+      const x = d.emo?.[key];
+      for (const mood of new Set(x?.e || [])){
+        const group = EMO_POS.includes(mood) ? 'ポジティブ' : EMO_NEG.includes(mood) ? 'ネガティブ' : 'その他';
+        rows.push({dt,label,group,mood,words:[...new Set(x.detail?.[mood] || [])],needs:x.needs || []});
+      }
+    }
+  }
+  return rows;
+}
+function emotionStatsPanel(){
+  const months = [...new Set(Object.keys(S.days).filter(dt => dt <= TODAY && S.days[dt].emo).map(dt => dt.slice(0,7)))].sort().reverse();
+  const options = (items,value) => items.map(([id,label]) => `<option value="${esc(id)}" ${id===value?'selected':''}>${esc(label)}</option>`).join('');
+  return `<details class="panel estats" ${statsOpen?'open':''}>
+    <summary>感情の統計</summary>
+    <div class="efilters">
+      <select aria-label="集計期間" id="eperiod">${options([['7','直近7日'],['30','直近30日'],['all','全期間'],...months.map(m=>[m,m.replace('-','年')+'月'])],emotionPeriod)}</select>
+      <select aria-label="時間帯" id="etime">${options([['','全時間帯'],...EMO_ALL],emotionSlot)}</select>
+    </div>
+    <div id="ecounts"></div>
+    <button type="button" class="linkbtn" id="ecsv">CSVで保存</button>
+  </details>`;
+}
+function renderEmotionStats(){
+  const box = view.querySelector('#ecounts');
+  if (!box || !box.closest('details').open) return;
+  const rows = emotionRows();
+  view.querySelector('#ecsv').hidden = !rows.length;
+  if (!rows.length){ box.innerHTML = '<p class="small muted">この期間・時間帯の記録はありません。</p>'; return; }
+  const byMood = new Map(), groups = new Map();
+  const increment = (map,key) => map.set(key,(map.get(key) || 0)+1);
+  for (const {mood,words,group} of rows){
+    increment(groups,group);
+    if (!byMood.has(mood)) byMood.set(mood,{n:0,counts:new Map(),group});
+    const item = byMood.get(mood);
+    item.n++;
+    for (const word of words.length ? words : ['詳細なし']) increment(item.counts,word);
+  }
+  const sorted = [...byMood].sort((a,b)=>b[1].n-a[1].n);
+  box.innerHTML = `<p class="small">${[...groups].map(([g,n]) => g+' '+n+'回').join('　')}</p>
+    ${sorted.map(([mood,{n,counts,group}]) => `<div class="estat">
+      <div><b>${esc(mood)}</b><span class="ebar"><i style="width:${100*n/sorted[0][1].n}%;background:var(--${group==='ポジティブ'?'good':'accent'})"></i></span><b class="mono">${n}回</b></div>
+      <p class="small muted">${[...counts].sort((a,b)=>b[1]-a[1]).map(([word,v]) => esc(word)+' '+v+'回').join('　')}</p>
+    </div>`).join('')}
+    <p class="small muted">気分は各時間帯で1回。細かな感情は複数選べます。</p>`;
+}
+function bindEmotionStats(){
+  const panel = view.querySelector('.estats');
+  panel.ontoggle = () => { if (panel.isConnected){ statsOpen=panel.open; renderEmotionStats(); } };
+  view.querySelector('#eperiod').onchange = e => { emotionPeriod=e.target.value; renderEmotionStats(); };
+  view.querySelector('#etime').onchange = e => { emotionSlot=e.target.value; renderEmotionStats(); };
+  view.querySelector('#ecsv').onclick = () => {
+    const data = [['日付','時間帯','分類','気分','細かな感情','大切だったこと（時間帯別）'],
+      ...emotionRows().map(r=>[r.dt,r.label,r.group,r.mood,r.words.join('・'),r.needs.join('・')])];
+    const quote = v => '"'+String(v).replace(/^([\s]*[=+@-])/,"'$1").replace(/"/g,'""')+'"';
+    const csv = '\uFEFF'+data.map(row=>row.map(quote).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    link.download='感情_'+TODAY+'_'+emotionPeriod+'_'+(emotionSlot||'all')+'.csv';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+  };
+  renderEmotionStats();
+}
+
 function viewEmo(){
   const recent = [...Array(7)].map((_, i) => ymd(addDays(base(), -i - 1))).filter(dt => emoLines(peek(dt) || {}).length);
   const md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
@@ -940,15 +1113,21 @@ function viewEmo(){
     <div><h2>感情ラベリング</h2><p class="muted small">${md(TODAY)}</p></div>
     ${jobPanel()}
     ${emoPanel()}
+    ${emotionStatsPanel()}
     ${recent.length ? `<section class="panel"><h3>最近の気分</h3>${recent.map(dt => { const em = (peek(dt) || {}).emo || {};
-      return `<div class="erow"><span class="mono small">${md(dt)}</span><span>${EMO_ALL.map(([k, l]) => { const x = em[k]; return x && (x.e || []).length ? `<span class="small muted">${l}</span> ${x.e.map(e => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</b>`).join('・')}` : ''; }).filter(Boolean).join('　')}</span></div>`; }).join('')}</section>` : ''}
+      return `<div class="erow"><span class="mono small">${md(dt)}</span><span>${EMO_ALL.map(([k, l]) => { const x = em[k]; return x && (x.e?.length || x.needs?.length || x.why) ? `<span class="small muted">${l}</span> ${(x.e || []).map(e => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(feelingName(x,e))}</b>`).join('・')}${x.needs?.length ? `<span class="small muted">［${esc(x.needs.join('・'))}］</span>` : ''}${!x.e?.length && !x.needs?.length ? esc(x.why) : ''}` : ''; }).filter(Boolean).join('　')}</span></div>`; }).join('')}</section>` : ''}
   </div>`;
   bindQuick();
   bindJob();
+  bindEmotionStats();
 }
 function emoLines(d){
   const L = [];
-  EMO_ALL.forEach(([k, l]) => { const x = (d.emo || {})[k]; if (x && ((x.e || []).length || x.why)) L.push(`${l}：${(x.e || []).join('・')}${x.why ? '\n' + x.why : ''}`); });
+  EMO_ALL.forEach(([k,l]) => {
+    const x = d.emo?.[k]; if (!x) return;
+    const parts = [(x.e || []).map(e => feelingName(x,e)).join('・'),needText(x),x.why].filter(Boolean);
+    if (parts.length) L.push(l+'：'+parts.join('\n'));
+  });
   (d.labels || []).forEach(l => L.push(`${l.t} ${l.e}${l.note ? '　' + l.note : ''}`));
   return L;
 }
@@ -1755,6 +1934,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v88 気分ごとに細かな感情と大切なことを記録。期間・時間帯別の統計とCSV出力を追加</li>
             <li>v87 オフライン保存と再接続時の同期に対応。慈悲・呼吸をチェックで記録</li>
             <li>v86 週末のレポートの自動表示と「来週へのヒント」を終了。週の記録は「記録」タブで確認できます。</li>
             <li>v85 成長トラッキングを食事・睡眠・運動に絞り、音楽と手書きの履歴を非表示に変更</li>
@@ -2219,7 +2399,7 @@ let current = 'tonight';
 const VIEWS = { tonight:viewTonight, habits:viewHabits, emo:viewEmo, life:viewLife };
 function go(tab){
   if (tab === 'learn') tab = 'emo';
-  if (tab === 'emo' && current !== 'emo') emoOpen = null;
+  if (tab === 'emo' && current !== 'emo') { emoOpen = null; needsOpen = null; statsOpen = false; }
   if (!VIEWS[tab]) tab = 'tonight';
 
   if (tab !== 'tonight') document.body.classList.remove('med-on');
