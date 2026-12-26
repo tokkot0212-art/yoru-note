@@ -102,7 +102,12 @@ details.mset > *:not(summary){margin-bottom:8px}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:500}
 .jtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:end}.jtop .jscore{flex:none}.jtop .jscore input{width:4.5em;flex:none;text-align:right}.jtop .row{flex-wrap:nowrap}.jtop #j-title{flex:1 1 auto;width:100%;min-width:6em}
 .sleepbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sbox{display:flex;flex-direction:column;align-items:center;gap:2px}.sbox .sbtn{width:100%}
-.erow{display:grid;grid-template-columns:6.5em 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:.9rem}.erow b.pos{color:var(--good)}.erow b.neg{color:var(--accent)}
+.sky{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.sky button{display:grid;justify-items:center;gap:4px;align-content:start;background:none;border:1px solid transparent;border-radius:12px;padding:7px 0;font-size:clamp(11px,2.95vw,14px);font-variant-numeric:tabular-nums}
+.sky button[aria-expanded=true]{background:var(--surface2);border-color:var(--moon)}
+.sky svg,.sky-icon{width:94%;max-width:54px;aspect-ratio:1;display:grid;place-items:center}
+.sky-note{display:grid;grid-template-columns:5em 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}
+#sky-detail:empty{display:none}
 .joblft{font-size:.95rem}.joblft b{font-size:2rem;margin:0 2px;color:var(--accent)}
 .jobcp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.jobcp .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:.85rem}.jobcp .btn.on{background:var(--good);border-color:var(--good);color:var(--bg)}.jobcp .btn.on span{color:var(--bg)}
 .jobgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.jday{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted)}.jday.today{color:var(--accent);font-weight:700}
@@ -411,9 +416,12 @@ body.med-on .ver{display:none}
 .bulk textarea{min-height:110px}
 .hright{display:flex;align-items:center;gap:10px}
 .practice{display:grid;gap:4px}
-.practice label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;font-weight:600}
-.practice input[type=checkbox]{appearance:auto;width:23px;height:23px;accent-color:var(--accent);margin:0;flex:none}
-.practice label+label{border-top:1px solid var(--line)}
+ .practice-row{display:flex;align-items:center;gap:5px;min-height:58px}
+.practice-row+.practice-row{border-top:1px solid var(--line)}
+.practice-row strong{margin-right:auto;font-size:.94rem}
+.practice-row small{display:block}
+.practice-row button{width:42px;height:42px;padding:0;font-size:1.25rem;touch-action:manipulation}
+.practice-row output{min-width:3.1em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .practice small{margin-left:auto;font-weight:400;color:var(--muted)}
 .gsync{font:inherit;font-size:.74rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .gsync.need{border-color:var(--accent);color:var(--accent)}
@@ -514,7 +522,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v92', APP_UPDATED = '2026/12/26';
+const APP_VERSION = 'v95', APP_UPDATED = '2026/12/26';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -546,9 +554,19 @@ function subPanel(dt){
 }
 const AREA_NAME = Object.fromEntries(AREAS);
 const PRACTICES = [['jihi','慈悲の瞑想'],['breath','呼吸の瞑想']];
+// 各回に固有のIDを付け、別端末での加算と取り消しを同期する。
+function practiceLog(p){
+  return p?.log || (p?.on ? {legacy:true} : {});
+}
 function practiceCount(d, kind){
   const old = (d?.sessions || []).filter(x => (x.mode === 'jihi' ? 'jihi' : 'breath') === kind).length;
-  return old + (d?.practice?.[kind]?.on ? 1 : 0);
+  return old + Object.values(practiceLog(d?.practice?.[kind])).filter(Boolean).length;
+}
+function mergePractice(a,b){
+  if (!a || !b || !a.log || !b.log) return !b || (a && a.at >= b.at) ? a : b;
+  const log={...a.log,...b.log};
+  for (const id of Object.keys(log)) if (a.log[id]===false) log[id]=false;
+  return {at:Math.max(a.at,b.at),log,on:Object.values(log).some(Boolean)};
 }
 function practiceTotals(days){
   return PRACTICES.map(([kind]) => days.reduce((n,d) => n + practiceCount(d,kind),0));
@@ -557,9 +575,15 @@ function practiceSummary([j,b]){ return `慈悲の瞑想 ${j}回・呼吸の瞑�
 const practiced = d => d && (d.med > 0 || d.sessions?.length || PRACTICES.some(([k]) => d.practice?.[k]?.on));
 function practicePanel(){
   const totals = practiceTotals(weekDays(weekKey()).filter(dt => dt <= TODAY).map(peek));
-  return PRACTICES.map(([k,name],i) => `<label>
-    <input type="checkbox" data-practice="${k}" ${peek(TODAY)?.practice?.[k]?.on ? 'checked' : ''}>
-    ${name}<small>今週 ${totals[i]}回</small></label>`).join('');
+  const d=peek(TODAY);
+  return PRACTICES.map(([k,name],i) => {
+    const canUndo=Object.values(practiceLog(d?.practice?.[k])).some(Boolean);
+    return `<div class="practice-row" role="group" aria-label="${name}">
+      <strong>${name}<small>今週 ${totals[i]}回</small></strong>
+      <button type="button" class="btn" data-minus="${k}" aria-label="${name}を1回減らす" ${canUndo?'':'disabled'}>−</button>
+      <output aria-label="今日の${name}">${practiceCount(d,k)}回</output>
+      <button type="button" class="btn primary" data-practice="${k}" aria-label="${name}を1回増やす">＋</button></div>`;
+  }).join('');
 }
 
 function wakeRow(dt){
@@ -778,15 +802,25 @@ function viewTonight(){
   </div>`;
 
   const panel = document.getElementById('practice');
-  panel.onchange = e => {
-    const kind = e.target.dataset.practice;
+  panel.onclick = e => {
+    const {practice,minus}=e.target.dataset, kind=practice || minus;
     if (!kind) return;
-    const d = day(TODAY);
+    const d=day(TODAY);
     d.practice ||= {};
-    d.practice[kind] = {on:e.target.checked, at:Date.now()};
+    const log={...practiceLog(d.practice[kind])};
+    if (practice) log[Date.now()+'-'+Math.random().toString(36).slice(2)]=true;
+    else {
+      const last=Object.keys(log).filter(id=>log[id]).sort().at(-1);
+      if (!last) return;
+      log[last]=false;
+    }
+    d.practice[kind]={log,on:Object.values(log).some(Boolean),at:Date.now()};
+    calendarWeek=null;
+    calMessages.week='';
     save();
-    panel.innerHTML = practicePanel();
-    panel.querySelector('[data-practice="'+kind+'"]').focus({preventScroll:true});
+    panel.innerHTML=practicePanel();
+    const undo=panel.querySelector('[data-minus="'+kind+'"]');
+    (minus && !undo.disabled ? undo : panel.querySelector('[data-practice="'+kind+'"]')).focus({preventScroll:true});
   };
 
   const ag = document.getElementById('adv-go'); if (ag) ag.onclick = () => adviceAction && adviceAction();
@@ -879,7 +913,35 @@ function reflectionRows(d){
     ['今日の出来事（職場・仕事）',d.work], ['新たにトライしたこと',d.try],
     ['心に残ったこと',learnText(d.learnId) || d.mind]].filter(([,v]) => v);
 }
-const WE_FIELDS = [['review','振り返り','例：睡眠は23時就寝で安定。仕事のミスは事前確認で減った'],['vac','バカンス思考（畏敬・リフレッシュ）','例：海まで歩いて、空の広さにぼーっとした']];
+const HARM_PROMPTS = [
+  ['畏敬の念','自分の想像を超えるものに、思わず見入った瞬間は？'],
+  ['バカンス思考','今日を旅先で過ごしたとしたら、何をもっと味わいたかった？'],
+  ['下位プロジェクト','大きな目標の一部を、今週取り組める大きさに分けると？'],
+  ['セルフ・コンパッション','今日の自分に、親しい友人に接するようにどんな言葉をかけたい？'],
+  ['自己効力感','「自分にもできそう」と思えたきっかけは？'],
+  ['リフレーミング','今日の出来事を別の角度から見ると、何に気づく？'],
+  ['フロー','時間を忘れるほど夢中になったことは？'],
+  ['感謝','今日、誰のどんな行動に助けられた？'],
+  ['マインドフルネス','今、体のどこにどんな感覚がある？'],
+  ['心理的距離','一年後の自分なら、今日の悩みをどう見る？'],
+  ['内発的動機づけ','誰に言われなくても、やりたくなったことは？'],
+  ['サボリング','今日の心地よい瞬間をもう一度味わうなら、どの場面？']
+];
+function harmPrompt(shuffle=false){
+  const n=HARM_PROMPTS.length, key='yoru-note-harm-prompt';
+  let i=Math.floor(Date.parse(TODAY)/86400000)%n;
+  try {
+    const saved=JSON.parse(localStorage.getItem(key));
+    if (saved?.date===TODAY && Number.isInteger(saved.index) && HARM_PROMPTS[saved.index]) i=saved.index;
+  } catch {}
+  if (shuffle){
+    const current=Number(document.getElementById('harm-prompt').dataset.index);
+    i=(current+1+Math.floor(Math.random()*(n-1)))%n;
+    try { localStorage.setItem(key,JSON.stringify({date:TODAY,index:i})); } catch {}
+  }
+  const [word,question]=HARM_PROMPTS[i];
+  return `<div id="harm-prompt" data-index="${i}"><b style="color:var(--accent)">${esc(word)}</b><div>${esc(question)}</div></div>`;
+}
 const TOPICS = {
   tgt:{ name:'スリー・グッド・シングス', q:'今日よかったこと3つと、それが起きた理由', ph:'例：①事前確認でミスを防げた（エクセルを先に開いたから）②…' },
   thx:{ name:'感謝', q:'今日、誰に・何を「ありがとう」と思った？', ph:'例：はやとさん。段取りを先回りして手伝ってくれた' },
@@ -1127,20 +1189,80 @@ function bindEmotionStats(){
   renderEmotionStats();
 }
 
+// 同数の場合は後の時間帯、同じ時間帯なら最後に選んだ気分を表示する。
+function dailyFeeling(d){
+  const counts=new Map();
+  const add=e=>{if(e) counts.set(e,(counts.get(e)||0)+1);};
+  for(const l of d.labels||[]) add(l.e);
+  for(const k of ['m','b8','b10','n','b12','b15','e']){
+    for(const e of new Set(d.emo?.[k]?.e||[])){
+      const n=counts.get(e)||0;
+      counts.delete(e); counts.set(e,n+1);
+    }
+  }
+  let top='';
+  for(const [e,n] of counts) if(n>=(counts.get(top)||0)) top=e;
+  return top;
+}
+function skyFace(e){
+  const eyes='M16 22v2 M32 22v2', happy='M12 23q4-7 8 0 M28 23q4-7 8 0';
+  const smile='M16 29q8 10 16 0', sad='M17 34q7-8 14 0';
+  const faces=[
+    [['楽しい','わくわく','うれしい'],'#ffcf57',happy,'M14 28h20q-10 19-20 0Z','#633634'],
+    [['穏やか','安心','感謝'],'#90dfbc','M12 21q4 6 8 0 M28 21q4 6 8 0','M19 30q5 5 10 0'],
+    [['誇らしい','すっきり','充実'],'#ffdc76',eyes,smile],
+    [['いらいら','怒り'],'#ff9079',eyes+' M11 15l9 4 M28 19l9-4',sad],
+    [['不安','焦り','怖い'],'#c7b6ff',eyes+' M11 18q5 0 8-4 M29 14q3 4 8 4','M20 32a4 4 0 1 0 8 0a4 4 0 1 0-8 0','#513c5e'],
+    [['疲れた','だるい','面倒','退屈'],'#bbcadd','M11 22q4 5 9 0 M28 22q4 5 9 0','M19 32h10'],
+    [['落ち込み','さみしい'],'#8dcaff','M12 21l7-3 M29 18l7 3',sad],
+    [['もやもや','恥ずかしい'],'#f7b3be',eyes,'M18 33l12-4']
+  ];
+  const [,color,brow,mouth,fill='none']=faces.find(([list])=>list.includes(e))||[[],'#dcdde5',eyes,'M19 31h10'];
+  return `<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="${color}"/>
+    <path d="M9 27h5 M34 27h5" stroke="#e65e54" opacity=".32" stroke-width="4" stroke-linecap="round"/>
+    <g stroke="#32283c" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="${brow}" fill="none"/><path d="${mouth}" fill="${fill}"/></g></svg>`;
+}
+function moodSky(){
+  const dates=Array.from({length:7},(_,i)=>ymd(addDays(base(),i-7)));
+  if(!dates.some(dt=>emoLines(peek(dt)||{}).length)) return '';
+  return `<section class="panel" aria-label="最近の気分">
+    <div class="row" style="justify-content:space-between"><h3>最近の気分</h3><span class="small muted">昨日までの7日間</span></div>
+    <div class="sky">${dates.map(dt=>{
+      const date=new Date(dt+'T12:00'), d=peek(dt)||{}, mood=dailyFeeling(d);
+      const has=emoLines(d).length, label=(date.getMonth()+1)+'/'+date.getDate(), wd=WD[date.getDay()];
+      return `<button type="button" data-sky="${dt}" aria-expanded="false" aria-controls="sky-detail" aria-label="${label}（${wd}）${esc(mood||(has?'メモ':'記録なし'))}" ${has?'':'disabled'}>
+        <span>${label}</span><b class="muted">${wd}</b>${mood?skyFace(mood):`<span class="sky-icon">${has?'メモ':'−'}</span>`}</button>`;
+    }).join('')}</div>
+    <div class="hint">最多の気分を表示。タップで詳細を確認</div>
+    <div id="sky-detail" aria-live="polite"></div>
+  </section>`;
+}
+function bindMoodSky(){
+  const buttons=view.querySelectorAll('[data-sky]');
+  buttons.forEach(btn=>btn.onclick=()=>{
+    const open=btn.getAttribute('aria-expanded')!=='true';
+    buttons.forEach(b=>b.setAttribute('aria-expanded',String(open && b===btn)));
+    const lines=emoLines(peek(btn.dataset.sky)||{});
+    document.getElementById('sky-detail').innerHTML=open?lines.map(line=>{
+      const i=line.indexOf('：');
+      return `<div class="sky-note small"><b class="muted">${i<0?'記録':esc(line.slice(0,i))}</b><span>${esc(line.slice(i+1))}</span></div>`;
+    }).join(''):'';
+  });
+}
+
 function viewEmo(){
-  const recent = [...Array(7)].map((_, i) => ymd(addDays(base(), -i - 1))).filter(dt => emoLines(peek(dt) || {}).length);
   const md = dt => { const x = new Date(dt+'T12:00'); return `${x.getMonth()+1}/${x.getDate()}（${WD[x.getDay()]}）`; };
   view.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
     <div><h2>感情ラベリング</h2><p class="muted small">${md(TODAY)}</p></div>
     ${jobPanel()}
     ${emoPanel()}
     ${emotionStatsPanel()}
-    ${recent.length ? `<section class="panel"><h3>最近の気分</h3>${recent.map(dt => { const em = (peek(dt) || {}).emo || {};
-      return `<div class="erow"><span class="mono small">${md(dt)}</span><span>${EMO_ALL.map(([k, l]) => { const x = em[k]; return x && (x.e?.length || x.needs?.length || x.why) ? `<span class="small muted">${l}</span> ${(x.e || []).map(e => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(feelingName(x,e))}</b>`).join('・')}${x.needs?.length ? `<span class="small muted">［${esc(x.needs.join('・'))}］</span>` : ''}${!x.e?.length && !x.needs?.length ? esc(x.why) : ''}` : ''; }).filter(Boolean).join('　')}</span></div>`; }).join('')}</section>` : ''}
+    ${moodSky()}
   </div>`;
   bindQuick();
   bindJob();
   bindEmotionStats();
+  bindMoodSky();
 }
 function emoLines(d){
   const L = [];
@@ -1260,6 +1382,10 @@ function journalForm(d){
       <label class="f jscore">点数<span class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" inputmode="numeric" id="j-score" placeholder="60" value="${d.score == null ? '' : d.score}"><span>点</span></span></label>
       <label class="f" style="flex:1">今日のタイトル<span class="row" style="gap:2px;flex-wrap:nowrap"><span>「</span><input type="text" id="j-title" placeholder="例：内外エレ修行終わり" value="${esc(d.title || '')}"><span>」</span></span></label>
     </div>
+    <section class="topic" aria-label="今日のキーワード">
+      <div class="row" style="justify-content:space-between"><span class="small muted">今日のキーワード</span><button type="button" class="btn small" id="harm-shuffle">シャッフル</button></div>
+      <div id="harm-cue" aria-live="polite" aria-atomic="true">${harmPrompt()}</div>
+    </section>
     ${HARM_FIELDS.map(([k,label]) => ta([k,label,harmExample(k)])).join('')}
     <div class="topic">
       <div class="jsub"><b>明日やること＆障害プランニング</b></div>
@@ -1267,11 +1393,12 @@ function journalForm(d){
       <label class="f">じゃまになりそうなこと<input type="text" id="j-obs" placeholder="例：朝バタバタして、確認を飛ばしたくなる" value="${esc(d.obs || '')}"></label>
       <label class="f">そのときの対策（もし〜なら、〜する）<input type="text" id="j-obsdo" placeholder="例：もし急かされたら、エクセルを開くまでは手を止める" value="${esc(d.obsDo || '')}"></label>
     </div>
-    ${off ? `<div class="jsub"><b>休日</b></div>${WE_FIELDS.slice(0,1).map(ta).join('')}
-    <div class="row" style="justify-content:space-between;align-items:center"><span class="small" style="font-weight:500">次週のウィークリータスク</span><button type="button" class="btn small" id="j-nextwk">${((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks.length ? '決めた内容を見る' : '習慣タブで決める'}</button></div>
-    ${WE_FIELDS.slice(1).map(ta).join('')}` : ''}`;
+    ${off ? `<div class="row" style="justify-content:space-between;align-items:center"><span class="small" style="font-weight:500">次週のウィークリータスク</span><button type="button" class="btn small" id="j-nextwk">${((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks.length ? '決めた内容を見る' : '習慣タブで決める'}</button></div>` : ''}`;
 }
 function bindJournalForm(){
+  document.getElementById('harm-shuffle').onclick=()=>{
+    document.getElementById('harm-cue').innerHTML=harmPrompt(true);
+  };
   if (!CSS.supports('field-sizing','content')){
     view.querySelectorAll('textarea[id^="j-harm"]').forEach(el=>{
       const fit=()=>{
@@ -1298,7 +1425,12 @@ function calendarText(d){
   if (d.job && Object.keys(d.job).length) { L.push('JOB ' + JOB_CP.filter(([k]) => d.job[k]).map(([k, l]) => `${l} ${d.job[k]}`).join('／') + `（今週の残り ${jobWeek().left}）`); L.push(''); }
   L.push('●一日の振り返り'); reflectionRows(d).forEach(([label,v]) => add(label,v)); add('明日やること', d.next); if (d.obs || d.obsDo) add('障害プランニング', [d.obs && '障害：' + d.obs, d.obsDo && '対策：' + d.obsDo].filter(Boolean).join('\n'));
   Object.entries(d.topics || {}).forEach(([k, v]) => add(`お題：${(TOPICS[k] || {}).name || ''}`, v));
-  if (off){ L.push('●休日'); add('振り返り', d.review); add('次週のウィークリータスク', (((S.weeks || {})[weekKey(addDays(base(), 7))] || {tasks:[]}).tasks).map(t => t.name).join('、')); add('バカンス思考（畏敬、リフレッシュ）', d.vac); }
+  if (d.review) add('振り返り', d.review);
+  if (off){
+    const tasks = S.weeks?.[weekKey(addDays(base(), 7))]?.tasks || [];
+    if (tasks.length) add('次週のウィークリータスク', tasks.map(t => t.name).join('、'));
+  }
+  if (d.vac) add('バカンス思考', d.vac);
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -1747,7 +1879,7 @@ function viewHabits(){
     <div><h2>習慣</h2><p class="muted small">食事・睡眠・運動の評価は「今日」タブでつけられます。</p></div>
     ${weeklyReviewPanel()}
     ${weeklyPanel()}
-    <h3 style="margin-top:4px">毎日の習慣<span class="small muted" style="font-weight:400;margin-left:8px">直近7日</span></h3>
+    <h3 style="margin-top:4px">下位プロジェクト<span class="small muted" style="font-weight:400;margin-left:8px">直近7日</span></h3>
     <section class="panel">
       <div>${habitsOrdered().map(h=>`
         <div class="hblock">
@@ -2303,6 +2435,9 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v95 最近の気分を顔で表示し、慈悲・呼吸を回数で記録</li>
+            <li>v94 習慣タブの直近7日の見出しを「下位プロジェクト」に変更</li>
+            <li>v93 休日の記入欄を整理し、HARM日記の上に日替わりの心理キーワードを追加</li>
             <li>v92 Googleカレンダーへの日記転記、習慣タブに今週の振り返りとミスマッチ欄を追加</li>
             <li>v91 「今日の曲」とSuno連携を終了</li>
             <li>v90 HARMの空欄に1年前の記入例をグレーで表示。Excelの記入例は端末内だけに保存</li>
@@ -2363,7 +2498,7 @@ let hyYear = null;
 function habitYearPanel(){
   const y = hyYear || base().getFullYear();
   const dim = m => new Date(y, m + 1, 0).getDate();
-  const MEDY = PRACTICES.map(([kind,name]) => ({id:'med-'+kind, name, mk:dt => practiceCount(peek(dt),kind) ? 'o' : ''}));
+  const MEDY = PRACTICES.map(([kind,name]) => ({id:'med-'+kind, name, count:dt => practiceCount(peek(dt),kind), mk:dt => practiceCount(peek(dt),kind) ? 'o' : ''}));
   const SUBY = SUB_HABITS.map(h => ({ id:h.id, name:h.name, mk: k => habitMark(k, h.id) === 'o' ? 'o' : '' }));
   const WKY = [{ id:'wk', name:'ウィークリータスク', ox:true, mk: k => { const w = (S.weeks || {})[weekKey(new Date(k+'T12:00'))], ms = w ? w.tasks.map(t => (t.marks || {})[k]).filter(Boolean) : []; return ['o','t','x'].find(v => ms.includes(v)) || ''; } }];
   const tables = BASE_HABITS.concat(WKY, MEDY).map(bh => {
@@ -2375,8 +2510,9 @@ function habitYearPanel(){
       for (let m = 0; m < 12; m++){
         if (d > dim(m)){ tds += '<td class="na"></td>'; continue; }
         const k = `${y}-${pad(m+1)}-${pad(d)}`, mk = k > TODAY ? '' : bh.mk ? bh.mk(k) : habitMark(k, bh.id);
-        if (mk){ tot[mk]++; if (mk === 'o' || mk === 't') mo[m]++; }
-        tds += `<td class="${mk}${k === TODAY ? ' now' : ''}">${MARK[mk] || ''}</td>`;
+        const count=bh.count && mk ? bh.count(k) : 1;
+        if (mk){ tot[mk]+=count; if (mk === 'o' || mk === 't') mo[m]+=count; }
+        tds += `<td class="${mk}${k === TODAY ? ' now' : ''}">${bh.count && mk ? count : MARK[mk] || ''}</td>`;
       }
       rows += `<tr><th>${d}</th>${tds}</tr>`;
     }
@@ -2384,7 +2520,7 @@ function habitYearPanel(){
       <div class="ytab-h"><b>${esc(h.name)}</b><span class="mono">${bh.mk && !bh.ox ? `${tot.o}回` : `○${tot.o}${bh.id === 'b-focus' && !tot.t ? '' : ` △${tot.t}`} ×${tot.x}${bh.id === 'b-focus' ? ` 休${tot.r}` : ''}`}</span></div>
       <table><thead><tr><th>日</th>${[...Array(12)].map((_,m) => `<th>${m+1}月</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><th>○△</th>${mo.map(v => `<td>${v || ''}</td>`).join('')}</tr></tfoot></table>
+      <tfoot><tr><th>${bh.count ? "回" : "○△"}</th>${mo.map(v => `<td>${v || ''}</td>`).join('')}</tr></tfoot></table>
     </div>`;
   }).join('');
   return `<section class="panel" aria-labelledby="hy">
@@ -2439,7 +2575,7 @@ function daySnapshot(d){
 const blankDay = daySnapshot(emptyDay());
 function snapOf(st){
   const map = o => Object.fromEntries(Object.entries(o || {}).map(([k,v]) => [k, JSON.stringify(v)]));
-  // チェックの変更だけで、別端末の日記を上書きしない。
+  // 回数の変更だけで、別端末の日記を上書きしない。
   const days = {};
   for (const [date,d] of Object.entries(st.days || {})){
     days[date] = daySnapshot(d);
@@ -2498,7 +2634,7 @@ function mergeState(L, R){
     for (const [dt,d] of Object.entries(out.days)){
       for (const [kind] of PRACTICES){
         const l = L.days?.[dt]?.practice?.[kind], r = R.days?.[dt]?.practice?.[kind];
-        if (l || r) (d.practice ||= {})[kind] = !r || (l && l.at >= r.at) ? l : r;
+        if (l || r) (d.practice ||= {})[kind] = mergePractice(l,r);
       }
     }
     const tomb = Object.assign({}, (R._tomb || {}).learns, (L._tomb || {}).learns);
