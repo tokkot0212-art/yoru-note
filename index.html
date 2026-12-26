@@ -283,6 +283,8 @@ details.journal-review{display:block;overflow-wrap:anywhere}
 .review-stack li::marker{color:var(--accent)}
 .review-text{white-space:pre-wrap;padding:10px;border-radius:10px;background:var(--surface2)}
 .cal-state:empty{display:none}
+.cal-state{overflow-wrap:anywhere;line-height:1.65}
+.cal-state button{display:block;margin-top:6px}
 .cal-state a{color:var(--accent);display:block;margin-top:3px}
 .journal-review summary{cursor:pointer}
 .journal-review input::placeholder{font-size:.85rem}
@@ -522,7 +524,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v96', APP_UPDATED = '2026/12/26';
+const APP_VERSION = 'v98', APP_UPDATED = '2026/12/26';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -781,9 +783,10 @@ function viewTonight(){
         <button class="btn primary" id="jsave" style="flex:1">振り返りを保存</button>
         <button class="btn" id="jtrans">英語にする</button>
       </div>
-      <button class="btn" type="button" data-calendar="day">Googleカレンダーの終日予定に転記</button>
+      <button class="btn" type="button" data-calendar="day">${fmtMD(TODAY)} の日記をGoogleカレンダーに転記</button>
+      <button class="linkbtn" type="button" id="cal-check" style="align-self:flex-start">転記先と予定を確認（書き込みなし）</button>
       <div class="small muted cal-state" role="status" data-state="day"></div>
-      <button class="linkbtn" id="jcal" style="align-self:flex-start">カレンダーの2分日記の形でコピー</button>
+      <button class="linkbtn" id="jcal" style="align-self:flex-start">日記をコピー（転記はしません）</button>
       <div id="en-box">${enBlock(d)}</div>
       ${doneJ?`<button class="linkbtn" id="jmove" style="align-self:flex-start">${pendingMove?'もう一度押すと、昨日の分に移して空欄にします':'これは昨日の記入？ → 昨日の分に移して新しく書く'}</button>`:''}
     </section>
@@ -828,7 +831,10 @@ function viewTonight(){
 
   bindJournalForm();
   journalInitial=readForm();
-  view.querySelectorAll('[id^="j-"]').forEach(el => el.addEventListener('input', () => el.dataset.unsaved = '1'));
+  view.querySelectorAll('[id^="j-"]').forEach(el => el.addEventListener('input', () => {
+    el.dataset.unsaved='1';
+    if(!calBusy && calInfo.day && !calInfo.day.missing && calMessages.day){calMessages.day='変更を反映するには、もう一度転記してください。';showCalendarState();}
+  }));
   bindQuick();
   bindJob();
   document.getElementById('jsave').onclick = saveJournal;
@@ -1415,7 +1421,7 @@ function bindJournalForm(){
   });
   const nw = document.getElementById('j-nextwk'); if (nw) nw.onclick = () => { saveJournal(true); wkView = 'next'; go('habits'); };
   bindCalendarButton('day');
-  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); try { await navigator.clipboard.writeText(calendarText(day(TODAY))); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
+  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); const record=journalRecord(TODAY); if(!record) return toast('先に日記を入力してください'); try { await navigator.clipboard.writeText([record.title,record.body].join('\n\n')); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
 }
 function calendarText(d){
   const fm = d.feelNotes || {}, off = isWeekend(d), L = [];
@@ -1616,6 +1622,7 @@ function journalRecord(dt){
   };
   reflectionRows(d).forEach(([label,v])=>put(label,v));
   put('感情',emoLines(d).join('\n'));
+  put('起床',d.wake); put('就寝',d.bed);
   put('明日やること',d.next);
   put('障害',d.obs);
   put('対策',d.obsDo);
@@ -1630,10 +1637,12 @@ function journalRecord(dt){
   }).filter(Boolean).join('／'));
   const counts=practiceTotals([d]);
   if (counts.some(Boolean)) put('瞑想',practiceSummary(counts));
+  put('下位プロジェクト',SUB_HABITS.filter(h=>habitMark(dt,h.id)==='o').map(h=>h.name).join('／'));
+  put('ウィークリータスク',(S.weeks?.[weekKey(new Date(dt+'T12:00'))]?.tasks||[]).filter(t=>MARK[t.marks?.[dt]]).map(t=>t.name+' '+MARK[t.marks[dt]]).join('／'));
   put('JOB',d.jobOff?'休み':JOB_CP.filter(([k])=>d.job?.[k]).map(([k,l])=>l+' '+d.job[k]).join('／'));
   if (!parts.length && d.score==null && !d.title) return null;
   const title=`ｼﾞｬ　${d.score??'－'}点　「${d.title||''}」`;
-  const revision=Math.max(S._u?.days?.[dt]||0,d.savedAt||0,...PRACTICES.map(([k])=>d.practice?.[k]?.at||0));
+  const revision=Math.max(S._u?.days?.[dt]||0,S._u?.weeks?.[weekKey(new Date(dt+'T12:00'))]||0,d.savedAt||0,...PRACTICES.map(([k])=>d.practice?.[k]?.at||0));
   return {dt,title,body:parts.join('\n\n'),revision};
 }
 function reviewDays(){
@@ -1746,137 +1755,316 @@ const JOURNAL_SCOPE='https://www.googleapis.com/auth/calendar.events.owned';
 const JOURNAL_API='https://www.googleapis.com/calendar/v3/calendars/primary/events';
 let calAuth=null, calBusy=false;
 const calMessages={day:'',week:''};
+const calInfo={day:null,week:null};
+let calendarConsent=false;
 function calendarToken(){
   const client=S.settings.gClientId;
-  if (!client) throw Error('client');
-  if (calAuth?.client===client && calAuth.until>Date.now()) return calAuth.token;
-  if (!gReady()){ loadGis(); throw Error('loading'); }
+  if(!client) throw Error('client');
+  if(calAuth?.client===client && calAuth.until>Date.now()) return calAuth.token;
+  if(!gReady()){ loadGis(); throw Error('loading'); }
   return new Promise((resolve,reject)=>{
-    const tc=google.accounts.oauth2.initTokenClient({
-      client_id:client, scope:JOURNAL_SCOPE, include_granted_scopes:false,
-      callback:r=>{
-        if (!r.access_token || r.error || !r.scope?.split(' ').includes(JOURNAL_SCOPE)){reject(Error('permission'));return;}
-        calAuth={client,token:r.access_token,until:Date.now()+(Number(r.expires_in||3600)-60)*1000};
-        resolve(calAuth.token);
-      },
-      error_callback:()=>reject(Error('permission'))
-    });
-    tc.requestAccessToken({prompt:''});
+    let done=false;
+    const timer=setTimeout(()=>fail('timeout'),90000);
+    function fail(reason){
+      if(done) return;
+      done=true; clearTimeout(timer);
+      if(reason==='permission') calendarConsent=true;
+      reject(Error(reason));
+    }
+    try{
+      const tc=google.accounts.oauth2.initTokenClient({
+        client_id:client, scope:JOURNAL_SCOPE, include_granted_scopes:false,
+        callback:r=>{
+          if(done) return;
+          if(r.error==='invalid_client' || r.error==='origin_mismatch') return fail('client');
+          const allowed=[JOURNAL_SCOPE,'https://www.googleapis.com/auth/calendar.events','https://www.googleapis.com/auth/calendar'];
+          if(!r.access_token || r.error || (r.scope && !r.scope.split(/\s+/).some(s=>allowed.includes(s)))) return fail('permission');
+          done=true; clearTimeout(timer); calendarConsent=false;
+          calAuth={client,token:r.access_token,until:Date.now()+(Number(r.expires_in||3600)-60)*1000};
+          resolve(calAuth.token);
+        },
+        error_callback:e=>fail(e?.type==='popup_failed_to_open'?'popup':e?.type==='popup_closed'?'closed':'permission')
+      });
+      tc.requestAccessToken({prompt:calendarConsent?'select_account consent':'select_account'});
+    }catch{fail('popup');}
   });
 }
 async function calendarRequest(token,path,method='GET',payload,etag){
   const headers={Authorization:'Bearer '+token};
-  if (payload) headers['Content-Type']='application/json';
-  if (etag) headers['If-Match']=etag;
-  const response=await fetch(JOURNAL_API+path,{method,headers,body:payload?JSON.stringify(payload):undefined,cache:'no-store',signal:AbortSignal.timeout?.(20000)});
-  if (response.status===404 && method==='GET') return null;
-  if (response.status===401){ calAuth=null; throw Error('permission'); }
-  if (response.status===403){
-    const info=await response.json().catch(()=>({}));
-    throw Error(/accessNotConfigured|SERVICE_DISABLED/.test(JSON.stringify(info))?'disabled':'forbidden');
+  if(payload) headers['Content-Type']='application/json';
+  if(etag) headers['If-Match']=etag;
+  for(let attempt=0; ;attempt++){
+    let response;
+    try{
+      response=await fetch(JOURNAL_API+path,{method,headers,body:payload?JSON.stringify(payload):undefined,cache:'no-store',signal:AbortSignal.timeout?.(20000)});
+    }catch(e){
+      if(!navigator.onLine) throw Error('offline');
+      if(method!=='GET' || attempt>0) throw Error('network');
+      await new Promise(ok=>setTimeout(ok,450)); continue;
+    }
+    if(response.status===404 && method==='GET') return null;
+    if(response.ok) return response.json();
+    const detail=JSON.stringify(await response.json().catch(()=>({})));
+    const status=response.status;
+    if(status===401 || (status===403 && /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(detail))){
+      calAuth=null; calendarConsent=true; throw Error('permission');
+    }
+    if(status===403 && /accessNotConfigured|SERVICE_DISABLED/i.test(detail)) throw Error('disabled');
+    const limited=status===429 || (status===403 && /rateLimitExceeded|quotaExceeded/i.test(detail));
+    if(method==='GET' && (limited || status>=500) && attempt<2){
+      await new Promise(ok=>setTimeout(ok,600*2**attempt)); continue;
+    }
+    if(limited) throw Error('limit');
+    if(status===403) throw Error('forbidden');
+    if(status===410) throw Error('deleted');
+    if(status===413) throw Error('long');
+    throw Error('http'+status);
   }
-  if (!response.ok) throw Error('http'+response.status);
-  return response.json();
 }
+
 async function journalDigest(title,body){
   const data=new TextEncoder().encode(JSON.stringify([title,body]));
   const hash=await crypto.subtle.digest('SHA-256',data);
   return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
 }
+function calendarEventInfo(e,dt){
+  let url='';
+  try{
+    const link=new URL(e.htmlLink);
+    if(link.protocol==='https:' && ['www.google.com','calendar.google.com'].includes(link.hostname)) url=link.href;
+  }catch{}
+  return {dt,url,account:e.organizer?.email||'',title:e.summary||''};
+}
 async function transferDay(token,dt,record){
   const id='hibinote'+dt.replaceAll('-',''), path='/'+id;
   const end=ymd(addDays(new Date(dt+'T12:00'),1));
-  const prev=await calendarRequest(token,path);
   const fromEvent=e=>({dt,title:e.summary||'',body:e.description||''});
-  if (prev){
-    const meta=prev.extendedProperties?.private;
-    if (prev.status==='cancelled'||meta?.hibiDay!==dt||prev.start?.date!==dt||prev.end?.date!==end||prev.recurrence||prev.attendees?.length||prev.visibility!=='private') throw Error('conflict');
-    const old=fromEvent(prev);
-    if (!record || (record.title===old.title && record.body===old.body)) return {record:old,action:'read'};
-    if (Number(meta.hibiRevision)>record.revision || !prev.etag || meta.hibiDigest!==await journalDigest(old.title,old.body)) return {record:old,action:'edited'};
+  const check=e=>{
+    if(e?.status==='cancelled') throw Error('deleted');
+    if(!e || e.id!==id || e.extendedProperties?.private?.hibiDay!==dt || e.start?.date!==dt || e.end?.date!==end ||
+       e.recurrence || e.attendees?.length || e.visibility!=='private') throw Error('conflict');
+  };
+  const same=e=>e.summary===record.title && (e.description||'').replace(/\r\n?/g,'\n')===record.body.replace(/\r\n?/g,'\n');
+  const result=(e,action)=>({record:fromEvent(e),action,info:calendarEventInfo(e,dt)});
+  const prev=await calendarRequest(token,path);
+  if(prev){
+    check(prev);
+    if(!record || same(prev)) return result(prev,'read');
+    const old=fromEvent(prev), meta=prev.extendedProperties.private;
+    if(Number(meta.hibiRevision)>record.revision) return result(prev,'newer');
+    if(!prev.etag || meta.hibiDigest!==await journalDigest(old.title,old.body)) return result(prev,'edited');
   }
-  if (!record) return null;
+  if(!record) return null;
   const {title,body}=record;
   const patch={summary:title,description:body,extendedProperties:{private:{hibiDay:dt,hibiRevision:String(record.revision),hibiDigest:await journalDigest(title,body)}}};
-  const result=prev ? await calendarRequest(token,path,'PATCH',patch,prev.etag)
-    : await calendarRequest(token,'','POST',{...patch,id,start:{date:dt},end:{date:end},transparency:'transparent',visibility:'private',reminders:{useDefault:false}});
-  return {record:fromEvent(result),action:prev?'updated':'created'};
+  // 書き込みの応答が失われても、同じIDで読み直してから判定する。
+  let uncertain='';
+  try{
+    if(prev) await calendarRequest(token,path,'PATCH',patch,prev.etag);
+    else await calendarRequest(token,'','POST',{...patch,id,start:{date:dt},end:{date:end},transparency:'transparent',visibility:'private',reminders:{useDefault:false}});
+  }catch(e){
+    if(!/^(network|http409|http412|http5\d\d)$/.test(e.message)) throw e;
+    uncertain=e.message;
+  }
+  for(let i=0;i<3;i++){
+    if(i) await new Promise(ok=>setTimeout(ok,i*450));
+    const saved=await calendarRequest(token,path);
+    if(!saved) continue;
+    check(saved);
+    if(same(saved)) return result(saved,prev?'updated':'created');
+    if(uncertain==='http409'||uncertain==='http412') throw Error('conflict');
+  }
+  throw Error(uncertain==='http409'?'conflict':'unverified');
 }
+function downloadCalendarFile(dates){
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
+  const text=s=>s.replace(/\\/g,'\\\\').replace(/\r\n?|\n/g,'\\n').replace(/[,;]/g,c=>'\\'+c);
+  const encoder=new TextEncoder();
+  const fold=line=>{
+    let out='',size=0;
+    for(const c of line){
+      const bytes=encoder.encode(c).length;
+      if(size+bytes>75){out+='\r\n ';size=1;}
+      size+=bytes;out+=c;
+    }
+    return out;
+  };
+  const records=dates.map(journalRecord).filter(Boolean);
+  if(!records.length) return toast('転記する記録がありません');
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Hibi Note//Journal//JA','CALSCALE:GREGORIAN'];
+  for(const {dt,title,body} of records){
+    const start=dt.replaceAll('-',''),end=ymd(addDays(new Date(dt+'T12:00'),1)).replaceAll('-','');
+    lines.push('BEGIN:VEVENT','UID:hibinote'+start+'@tokkot0212-art.github.io','DTSTAMP:'+stamp,
+      'DTSTART;VALUE=DATE:'+start,'DTEND;VALUE=DATE:'+end,'SUMMARY:'+text(title),'DESCRIPTION:'+text(body),
+      'CLASS:PRIVATE','TRANSP:TRANSPARENT','END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([lines.map(fold).join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}));
+  a.download='hibi-note-'+records[0].dt+'.ics';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+
+const calFallback={day:null,week:null};
 function showCalendarState(){
-  for (const which of ['week','day']){
+  const check=document.getElementById('cal-check');
+  if(check) check.disabled=calBusy;
+  for(const which of ['week','day']){
     const button=view.querySelector('[data-calendar="'+which+'"]');
-    if (!button) continue;
+    if(!button) continue;
     button.disabled=calBusy;
     const state=view.querySelector('[data-state="'+which+'"]');
     state.textContent=calMessages[which];
-    if (which==='week' && calendarWeek?.ws===weekKey() && calendarWeek.through===TODAY){
-      const link=document.createElement('a');
-      link.href='https://calendar.google.com/calendar/r/week/'+TODAY.replaceAll('-','/');
-      link.target='_blank'; link.rel='noopener'; link.textContent='Googleカレンダーで今週を見る';
-      state.append(' ',link);
+    if(!calMessages[which] || calBusy) continue;
+    const info=calInfo[which];
+    const link=(href,label)=>{
+      const a=document.createElement('a');
+      a.href=href; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent=label;
+      state.append(a);
+    };
+    if(info){
+      if(info.account) state.append(document.createElement('br'),'転記先　'+info.account);
+      const weekly=which==='week';
+      const dateUrl='https://calendar.google.com/calendar/r/'+(weekly?'week':'day')+'/'+info.dt.replaceAll('-','/');
+      const href=new URL(!weekly && info.url || dateUrl);
+      if(info.account?.includes('@')) href.searchParams.set('authuser',info.account);
+      link(href.href,weekly?'Googleカレンダーで今週を見る':info.missing?fmtMD(info.dt)+' のカレンダーを見る':fmtMD(info.dt)+'　'+info.title+' を開く');
+    }
+    if(calFallback[which]){
+      const {dates,code}=calFallback[which];
+      if(code==='disabled'){
+        const project=S.settings.gClientId?.match(/^([0-9]+)-/)?.[1];
+        link('https://console.cloud.google.com/apis/library/calendar-json.googleapis.com'+(project?'?project='+project:''),'Google CloudでCalendar APIの設定を開く');
+      }
+      const file=document.createElement('button');
+      file.className='linkbtn';file.type='button';file.textContent='手動取込用の予定ファイルを保存（.ics）';
+      file.onclick=()=>{
+        if(which==='day' && view.querySelector('[data-unsaved]')) saveJournal(true);
+        downloadCalendarFile(dates);
+      };
+      state.append(file,'日記本文を含みます。PCで取り込む前に同じ予定がないか確認してください。');
+      link('https://support.google.com/calendar/answer/37118?hl=ja','Googleカレンダーへの取り込み方法');
+    }
+    if(calAuth || info){
+      const change=document.createElement('button');
+      change.type='button'; change.className='linkbtn'; change.textContent='転記先のアカウントを選び直す';
+      change.onclick=()=>{
+        calAuth=null; calInfo.day=calInfo.week=calendarWeek=null; calFallback.day=calFallback.week=null;
+        calMessages.day=calMessages.week='';
+        calMessages[which]='もう一度転記ボタンを押してアカウントを選んでください。';
+        showCalendarState();
+        const list=document.getElementById('review-list'); if(list) list.innerHTML=weeklyReviewList();
+      };
+      state.append(change);
     }
   }
 }
+
+async function checkCalendarDay(){
+  if(calBusy) return;
+  const dt=TODAY;
+  calBusy=true; calInfo.day=calFallback.day=null;
+  calMessages.day=fmtMD(dt)+' の転記先を確認中…'; showCalendarState();
+  try{
+    if(!navigator.onLine) throw Error('offline');
+    const token=await calendarToken();
+    const found=await transferDay(token,dt,null);
+    if(found){
+      calInfo.day=found.info;
+      const local=journalRecord(dt);
+      const differs=view.querySelector('[data-unsaved]') || (local && (local.title!==found.record.title || local.body!==found.record.body));
+      calMessages.day=fmtMD(dt)+' の終日予定があります。'+(differs?'端末の記録と内容が異なる可能性があります。':'');
+    }else{
+      // 予定の内容は取得せず、検索したカレンダーの名前だけを確認する。
+      const target=await calendarRequest(token,'?maxResults=1&fields=summary');
+      if(!target) throw Error('forbidden');
+      calInfo.day={dt,account:target.summary||'メインカレンダー',missing:true};
+      calMessages.day=fmtMD(dt)+' のアプリから転記した予定はありません。転記先が正しければ、上の転記ボタンを押してください。';
+    }
+  }catch(e){
+    calMessages.day=calendarError(e.message);
+  }finally{
+    calBusy=false;showCalendarState();
+  }
+}
 function bindCalendarButton(which){
+  if(which==='day') document.getElementById('cal-check').onclick=checkCalendarDay;
   showCalendarState();
   view.querySelector('[data-calendar="'+which+'"]').onclick=()=>runCalendar(which);
 }
+const calendarErrors={
+  sample:'サンプルの記録は転記できません。',empty:'先に今日の記録を入力してください。',
+  client:'「記録」のGoogleクライアントIDと、Google Cloudの承認済みJavaScript生成元を確認してください。',
+  loading:'Googleの認証画面を読み込めません。通信状態を確認し、もう一度押してください。',
+  permission:'Googleカレンダーの許可が必要です。もう一度押して予定の編集を許可してください。',
+  popup:'認証画面が開きません。ブラウザでこのサイトのポップアップを許可して再試行してください。',
+  closed:'認証画面が閉じられました。もう一度押して転記先を選んでください。',
+  timeout:'認証が完了しませんでした。ブラウザで開いて再試行してください。',
+  offline:'オフラインです。接続後にもう一度押してください。',
+  disabled:'Google Calendar APIが無効です。アプリのGoogle Cloudプロジェクトで有効にしてください。',
+  forbidden:'選択したアカウントで予定を編集できません。転記先とアクセス権を確認してください。',
+  conflict:'同じIDの別の予定、または編集中の予定があります。上書きしていません。',
+  deleted:'以前の予定が削除されています。Googleカレンダーのゴミ箱から復元して再試行してください。',
+  limit:'Googleの利用制限に達しました。しばらく待って再試行してください。',
+  long:'本文が長すぎて転記できませんでした。',
+  network:'Googleと通信できません。接続を確認して再試行してください。',
+  unverified:'保存結果を確認できませんでした。もう一度押すと同じ予定を確認します。',
+  http400:'Googleが予定の内容を受け付けませんでした（400）。日付と本文を確認してください。'
+};
+function calendarError(code){
+  return calendarErrors[code] || '転記できませんでした。再試行してください。'+(/^http\d+$/.test(code)?'（'+code+'）':'');
+}
 async function runCalendar(which){
-  if (calBusy) return;
-  const weekly=which==='week', ws=weekKey(), today=TODAY;
+  if(calBusy) return;
+  const weekly=which==='week',ws=weekKey(),today=TODAY;
   const dates=weekly?reviewDays():[today];
-  const errors={
-    sample:'サンプルの記録は転記できません。', empty:'先に今日の記録を入力してください。',
-    client:'「記録」でGoogleのクライアントIDを設定してください。',
-    loading:'Googleを読み込んでいます。もう一度押してください。',
-    permission:'カレンダーへのアクセスを許可して、もう一度押してください。',
-    offline:'オフラインです。接続後にもう一度押してください。',
-    disabled:'Google CloudでGoogle Calendar APIを有効にしてください。',
-    forbidden:'カレンダーの書き込み権限またはAPI設定を確認してください。',
-    conflict:'別の予定や削除済みの予定は上書きしません。'
-  };
   calBusy=true;
-  const results=[], failed=[], edited=[];
-  try {
-    if (S.sample) throw Error('sample');
-    if (!weekly && view.querySelector('[data-unsaved]')){
-      saveJournal(true);
-      view.querySelectorAll('[data-unsaved]').forEach(el=>delete el.dataset.unsaved);
-    }
-    const records=dates.map(journalRecord);
-    if (!weekly && !records[0]) throw Error('empty');
-    if (!navigator.onLine) throw Error('offline');
-    if (weekly){ calendarWeek=null; reviewOpen=true; }
-    calMessages[which]='カレンダーに接続中…'; showCalendarState();
+  const results=[],failed=[],edited=[],newer=[];
+  calInfo[which]=null;calFallback[which]=null;
+  try{
+    if(S.sample) throw Error('sample');
+    if(!weekly && view.querySelector('[data-unsaved]')) saveJournal(true);
+    if(!weekly && !journalRecord(today)) throw Error('empty');
+    if(!navigator.onLine) throw Error('offline');
+    if(weekly){calendarWeek=null;reviewOpen=true;}
+    calMessages[which]='転記先のGoogleアカウントを確認中…';showCalendarState();
     const token=await calendarToken();
-    for (const [i,dt] of dates.entries()){
-      calMessages[which]=fmtMD(dt)+' を確認中…'; showCalendarState();
-      try {
-        const result=await transferDay(token,dt,records[i]);
-        if (!result) continue;
+    for(const dt of dates){
+      calMessages[which]=fmtMD(dt)+' を確認中…';showCalendarState();
+      try{
+        const record=journalRecord(dt);
+        const result=await transferDay(token,dt,record);
+        if(!result) continue;
+        calInfo[which]=result.info;
         results.push(result.record);
-        if (result.action==='edited') edited.push(fmtMD(dt));
-        if (!weekly){
-          calMessages.day={read:'転記済みです。',created:'終日予定に転記しました。',updated:'終日予定を更新しました。',edited:'カレンダー側の変更を保護しました。上書きしていません。'}[result.action];
-          calendarWeek=null; calMessages.week='';
+        if(result.action==='edited') edited.push(fmtMD(dt));
+        if(result.action==='newer') newer.push(fmtMD(dt));
+        if(!weekly){
+          calMessages.day={read:'転記済みの終日予定を確認しました。',created:'終日予定に転記し、保存を確認しました。',updated:'終日予定を更新し、保存を確認しました。',edited:'カレンダーで手直しされたため、上書きしていません。',newer:'カレンダーの記録が新しいため、上書きしていません。Googleで同期してから再試行してください。'}[result.action];
+          const latest=journalRecord(dt);
+          if(view.querySelector('[data-unsaved]') || latest?.title!==record?.title || latest?.body!==record?.body) calMessages.day+=' 転記中に記録が変わりました。もう一度押してください。';
+          calendarWeek=null;calMessages.week='';
         }
-      } catch(e){
-        if (!weekly || !navigator.onLine || ['permission','disabled','forbidden','http429'].includes(e.message)) throw e;
-        failed.push(fmtMD(dt));
+      }catch(e){
+        if(!weekly || !navigator.onLine || ['permission','disabled','forbidden','limit','network'].includes(e.message)) throw e;
+        failed.push(fmtMD(dt)+' '+calendarError(e.message));
       }
     }
-    if (weekly){
-      calendarWeek=results.length ? {ws,through:today,records:results} : null;
-      calMessages.week=[results.length?results.length+'日分を確認しました。':'転記済みの記録はありません。',edited.length?'手直しを保持：'+edited.join('、'):'',failed.length?'転記できなかった日：'+failed.join('、'):''].filter(Boolean).join(' ');
+    if(weekly){
+      calendarWeek=results.length?{ws,through:today,records:results}:null;
+      calMessages.week=[results.length?results.length+'日分を確認しました。':failed.length?'':'転記する記録はありません。',edited.length?'手直しを保持：'+edited.join('、'):'',newer.length?'カレンダーのほうが新しい日：'+newer.join('、'):'',...failed].filter(Boolean).join(' ');
     }
-  } catch(e){
-    calMessages[which]=(results.length?results.length+'日分を確認。':'')+(errors[e.message]||'転記できませんでした。接続や権限を確認し、もう一度押してください。');
-    if (weekly) calendarWeek=null;
-  } finally {
+  }catch(e){
+    if(!results.length && !failed.length && ['disabled','forbidden','popup','permission','offline','loading','client','timeout'].includes(e.message) && dates.some(dt=>journalRecord(dt))){
+      calFallback[which]={dates,code:e.message};
+    }
+    calMessages[which]=[results.length?results.length+'日分を確認。':'',...failed,calendarError(e.message)].filter(Boolean).join(' ');
+    if(weekly) calendarWeek=null;
+  }finally{
     calBusy=false;
     showCalendarState();
     const list=document.getElementById('review-list');
-    if (list) list.innerHTML=weeklyReviewList();
+    if(list) list.innerHTML=weeklyReviewList();
   }
 }
 
@@ -2443,6 +2631,8 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v98 書き込む前に転記先と日記予定の有無を確認できるように変更</li>
+            <li>v97 日記の転記先を選択し、Googleカレンダーでの保存結果と予定へのリンクを表示</li>
             <li>v96 PC・スマホ間の項目別同期と定期確認、通信復旧時の再送に対応</li>
             <li>v95 最近の気分を顔で表示し、慈悲・呼吸を回数で記録</li>
             <li>v94 習慣タブの直近7日の見出しを「下位プロジェクト」に変更</li>
@@ -3002,7 +3192,7 @@ function syncPanel(){
     ${id ? `<p class="small muted">最後の同期：${t ? t.toLocaleString('ja-JP') : 'まだ同期していません'}</p>` : ''}`;
 }
 function bindSync(){
-  const s = document.getElementById('g-save'); if (s) s.onclick = () => { if(gBusy) return toast('同期が終わってから変更してください'); gToken=null; knownVersions.clear(); gWeekFolder=null; S.settings.gClientId = document.getElementById('g-id').value.trim(); save(); loadGis(); setGState('need'); toast(S.settings.gClientId ? 'IDを保存しました' : 'IDを消しました'); viewLife(); };
+  const s = document.getElementById('g-save'); if (s) s.onclick = () => { if(gBusy) return toast('同期が終わってから変更してください'); gToken=null; calAuth=null; knownVersions.clear(); gWeekFolder=null; S.settings.gClientId = document.getElementById('g-id').value.trim(); save(); loadGis(); setGState('need'); toast(S.settings.gClientId ? 'IDを保存しました' : 'IDを消しました'); viewLife(); };
   const n = document.getElementById('g-now'); if (n) n.onclick = gTap;
 }
 
