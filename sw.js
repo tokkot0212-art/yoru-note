@@ -1,11 +1,11 @@
-const C = 'yoru-note-v95';
+const C = 'yoru-note-v96';
 const app = new URL('./index.html', self.registration.scope).href;
 const assets = ['manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
   .map(file => new URL(file,self.registration.scope).href);
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(C);
   const response = await fetch(app,{cache:'reload'});
-  if (!response.ok || !(await response.clone().text()).includes("APP_VERSION = 'v95'")) throw Error('App update incomplete');
+  if (!response.ok || !(await response.clone().text()).includes("APP_VERSION = 'v96'")) throw Error('App update incomplete');
   await cache.put(app,response);
   await Promise.allSettled(assets.map(url => cache.add(new Request(url,{cache:'reload'}))));
   await self.skipWaiting();

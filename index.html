@@ -522,7 +522,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v95', APP_UPDATED = '2026/12/26';
+const APP_VERSION = 'v96', APP_UPDATED = '2026/12/26';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -827,6 +827,7 @@ function viewTonight(){
 
 
   bindJournalForm();
+  journalInitial=readForm();
   view.querySelectorAll('[id^="j-"]').forEach(el => el.addEventListener('input', () => el.dataset.unsaved = '1'));
   bindQuick();
   bindJob();
@@ -1507,12 +1508,19 @@ function upsertLearn(d, field, text, kind){
     else { l = { id:'l'+Date.now()+field, date:TODAY, text, kind }; S.learns.push(l); d[field] = l.id; }
   } else if (d[field]){ S.learns = S.learns.filter(x => x.id !== d[field]); delete d[field]; }
 }
+let journalInitial={};
 function saveJournal(silent){
   const d = day(TODAY), f = readForm();
   if (!document.getElementById('j-title')) return;
-  d.score = f.score; d.mood = scoreToMood(f.score); d.title = f.title; d.next = f.next; d.obs = f.obs; d.obsDo = f.obsDo;
-  [...HARM_KEYS,'review','vac'].forEach(k => { if (k in f) d[k] = f[k]; });
-  d.journal = !!(f.score != null || f.title || f.next || f.obs || f.obsDo || d.topicText || Object.values(d.topics || {}).some(Boolean) || reflectionRows(d).length || d.review || d.vac || learnText(d.failId) || d.undone);
+  // 同期中に画面が古くなっても、実際に編集した欄だけを書き込む。
+  for(const [k,v] of Object.entries(f)){
+    if(v===journalInitial[k]) continue;
+    d[k]=v;
+    if(k==='score') d.mood=scoreToMood(v);
+  }
+  journalInitial=f;
+  view.querySelectorAll('[data-unsaved]').forEach(el=>delete el.dataset.unsaved);
+  d.journal = !!(d.score != null || d.title || d.next || d.obs || d.obsDo || d.topicText || Object.values(d.topics || {}).some(Boolean) || reflectionRows(d).length || d.review || d.vac || learnText(d.failId) || d.undone);
   d.savedAt = Date.now();
   save();
   if (silent === true) return;
@@ -2011,7 +2019,7 @@ function taskResult(o, tr, x){
 function weeklyPanel(){
   const key = viewKey(), w = weekOf(key), days = weekDays(key);
   const prevKey = ymd(addDays(new Date(key+'T12:00'), -7)), prev = S.weeks && S.weeks[prevKey];
-  const slots = [0, 1].map(i => w.tasks[i] || null);
+  const slots = Array.from({length:Math.max(2,w.tasks.length)},(_,i)=>w.tasks[i]||null);
   return `
     <section class="panel" aria-labelledby="wk">
       <div class="row" style="justify-content:space-between;align-items:flex-start">
@@ -2435,6 +2443,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v96 PC・スマホ間の項目別同期と定期確認、通信復旧時の再送に対応</li>
             <li>v95 最近の気分を顔で表示し、慈悲・呼吸を回数で記録</li>
             <li>v94 習慣タブの直近7日の見出しを「下位プロジェクト」に変更</li>
             <li>v93 休日の記入欄を整理し、HARM日記の上に日替わりの心理キーワードを追加</li>
@@ -2568,8 +2577,97 @@ const SYNC_SETTING_KEYS = ['resetHour','breath','mantraOn','mantraOrder','sc4V1'
 let gWeekOK = false, gWeekAt = 0;
 let _snap = null, gToken = null, gExp = 0, gFileId = null, gBusy = false, gTimer = null, gState = 'off';
 function metaOf(st){ const m = {}; SYNC_META_KEYS.forEach(k => m[k] = st[k]); m.settings = {}; SYNC_SETTING_KEYS.forEach(k => m.settings[k] = (st.settings || {})[k]); return m; }
+// 端末ごとに専用の保存先を持ち、同時送信でも他端末の変更を消さない。
+const replicaId=(()=>{
+  const key=KEY+'-replica';
+  let id;
+  try { id=localStorage.getItem(key); } catch {}
+  if (!/^[a-f0-9]{24}$/.test(id||'')){
+    id=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+    try { localStorage.setItem(key,id); } catch {}
+  }
+  return id;
+})();
+const replicaName='hibi-note-peer-'+replicaId+'.json';
+const safeKey=k=>!['__proto__','constructor','prototype'].includes(k);
+function syncFields(obj,weekly){
+  const fields=new Map();
+  if (weekly){
+    for(const t of obj.tasks||[]){
+      if(!t.id) continue;
+      const {marks,...info}=t;
+      fields.set('task/'+t.id,info);
+      for(const [dt,v] of Object.entries(marks||{})) fields.set('mark/'+t.id+'/'+dt,v);
+    }
+    return fields;
+  }
+  for(const [key,value] of Object.entries(obj)){
+    if(['_v','practice','habits','hm','savedAt','journal','mood'].includes(key)) continue;
+    if(['emo','job'].includes(key)){
+      for(const [k,v] of Object.entries(value||{})) fields.set(key+'/'+k,v);
+    } else fields.set(key,value);
+  }
+  const hm=obj.hm || Object.fromEntries((obj.habits||[]).map(k=>[k,'o']));
+  for(const [k,v] of Object.entries(hm)) fields.set('hm/'+k,v);
+  return fields;
+}
+function stampFields(obj,prev,weekly,now){
+  const before=syncFields(prev?JSON.parse(prev):weekly?{}:emptyDay(),weekly);
+  const after=syncFields(obj,weekly);
+  for(const k of new Set([...before.keys(),...after.keys()])){
+    if(JSON.stringify(before.get(k))===JSON.stringify(after.get(k))) continue;
+    if(!before.has(k) && (after.get(k)==null || after.get(k)==='')) continue;
+    const v=obj._v ||= {};
+    v[k]=[(v[k]?.[0]||0)+1,now,replicaId];
+  }
+}
+function compareVersion(a,b){
+  return (a?.[0]||0)-(b?.[0]||0) || (a?.[1]||0)-(b?.[1]||0) || (a?.[2]||'').localeCompare(b?.[2]||'');
+}
+// 項目の削除も版として保持する。未変更の項目は従来のデータから補う。
+function combineFields(dest,left,right,weekly){
+  if(!left || !right) return;
+  const a=syncFields(left,weekly), b=syncFields(right,weekly);
+  const versions={}, fields=syncFields(dest,weekly);
+  for(const key of new Set([...a.keys(),...b.keys(),...Object.keys(left._v||{}),...Object.keys(right._v||{})])){
+    if(!key.split('/').every(safeKey)) continue;
+    const l=left._v?.[key], r=right._v?.[key];
+    if(!l && !r){
+      if(!weekly && !fields.has(key) && (a.has(key)||b.has(key))) fields.set(key,a.has(key)?a.get(key):b.get(key));
+      continue;
+    }
+    const useLeft=compareVersion(l,r)>=0;
+    versions[key]=useLeft?l:r;
+    const source=useLeft?a:b;
+    if(source.has(key)) fields.set(key,source.get(key)); else fields.delete(key);
+  }
+  if(Object.keys(versions).length) dest._v=versions;
+  if(weekly){
+    if(!dest._v) return;
+    const tasks=new Map();
+    for(const [key,v] of fields) if(key.startsWith('task/')) tasks.set(v.id,{...v,marks:{}});
+    for(const [key,v] of fields){
+      const [type,id,dt]=key.split('/');
+      if(type==='mark' && tasks.has(id) && /^\d{4}-\d\d-\d\d$/.test(dt)) tasks.get(id).marks[dt]=v;
+    }
+    dest.tasks=[...tasks.values(),...(dest.tasks||[]).filter(t=>!t.id)];
+    return;
+  }
+  for(const k of Object.keys(dest)) if(!['_v','practice','savedAt','journal','mood'].includes(k)) delete dest[k];
+  for(const [key,v] of fields){
+    const [group,k]=key.split('/');
+    if(!safeKey(group)||!safeKey(k)) continue;
+    if(k && ['hm','job','emo'].includes(group)) (dest[group]||={})[k]=v;
+    else if(!k) dest[group]=v;
+  }
+  dest.habits=Object.keys(dest.hm||{}).filter(k=>['o','t'].includes(dest.hm[k]));
+  if(dest._v?.score) dest.mood=scoreToMood(dest.score);
+  if(dest.score!=null || dest.title || HARM_KEYS.some(k=>dest[k])) dest.journal=true;
+  if(left.savedAt || right.savedAt) dest.savedAt=Math.max(left.savedAt||0,right.savedAt||0);
+}
+
 function daySnapshot(d){
-  const {practice,...rest} = d || {};
+  const {practice,_v,...rest} = d || {};
   return JSON.stringify(rest);
 }
 const blankDay = daySnapshot(emptyDay());
@@ -2583,7 +2681,7 @@ function snapOf(st){
   // ミスマッチだけを編集した場合、別端末のタスクを上書きしない。
   const weeks = {};
   for (const [k,w] of Object.entries(st.weeks || {})){
-    const {mismatch,mismatchAt,...content} = w || {};
+    const {mismatch,mismatchAt,_v,...content} = w || {};
     weeks[k]=JSON.stringify(content);
   }
   return { days, weeks, learns: Object.fromEntries((st.learns || []).map(l => [l.id, JSON.stringify(l)])), meta: JSON.stringify(metaOf(st)) };
@@ -2599,9 +2697,13 @@ function markChanges(){
   if (_snap){
     for (const k in cur.days) if (cur.days[k] !== _snap.days[k]){
       if (!_snap.days[k] && cur.days[k] === blankDay) continue;
+      stampFields(S.days[k],_snap.days[k],false,now);
       S._u.days[k] = now;
     }
-    for (const k in cur.weeks) if (cur.weeks[k] !== _snap.weeks[k] && (_snap.weeks[k] || cur.weeks[k] !== '{"tasks":[]}')) S._u.weeks[k] = now;
+    for (const k in cur.weeks) if (cur.weeks[k] !== _snap.weeks[k] && (_snap.weeks[k] || cur.weeks[k] !== '{"tasks":[]}')){
+      stampFields(S.weeks[k],_snap.weeks[k],true,now);
+      S._u.weeks[k] = now;
+    }
     for (const k in cur.learns) if (cur.learns[k] !== _snap.learns[k]) S._u.learns[k] = now;
     for (const k in _snap.learns) if (!(k in cur.learns)) S._tomb.learns[k] = now;
     if (cur.meta !== _snap.meta) S._u.meta = now;
@@ -2622,6 +2724,7 @@ function mergeState(L, R){
         const useR = R[field] && k in R[field] && (!(L[field] && k in L[field]) || ru > lu ||
           (field === 'days' && ru === lu && L.days[k]?.practice && daySnapshot(L.days[k]) === blankDay));
         out[field][k] = JSON.parse(JSON.stringify(useR ? R[field][k] : L[field][k]));
+        combineFields(out[field][k],L[field]?.[k],R[field]?.[k],field==='weeks');
         out._u[ufield][k] = Math.max(lu, ru);
       });
     };
@@ -2679,68 +2782,127 @@ function requestToken(){
   });
 }
 async function gfetch(url, opt){
-  const r = await fetch(url, Object.assign({signal:AbortSignal.timeout?.(30000)}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + gToken }, (opt || {}).headers) }));
-  if (r.status === 401){ gToken = null; throw new Error('auth'); }
+  const r = await fetch(url, Object.assign({cache:"no-store",signal:AbortSignal.timeout?.(30000)}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + gToken }, (opt || {}).headers) }));
+  if (r.status === 401){ knownVersions.clear(); gToken = null; throw new Error('auth'); }
   if (!r.ok) throw new Error('http' + r.status);
   return r;
 }
+const knownVersions=new Map();
+let syncFails=0, refreshPending=false, lastProbe=0;
+async function listReplicas(){
+  let page='',files=[];
+  do {
+    const query=new URLSearchParams({spaces:'appDataFolder',fields:'nextPageToken,files(id,name,version)',q:"trashed=false and (name='hibi-note.json' or name contains 'hibi-note-peer-')",pageSize:'100'});
+    if(page) query.set('pageToken',page);
+    const j=await (await gfetch('https://www.googleapis.com/drive/v3/files?'+query)).json();
+    if(!Array.isArray(j.files)) throw Error('Invalid Drive listing');
+    files.push(...j.files.filter(f=>f.name===GFILE || /^hibi-note-peer-[a-f0-9]{24}\.json$/.test(f.name)));
+    page=j.nextPageToken;
+  } while(page);
+  return files.sort((a,b)=>a.id.localeCompare(b.id));
+}
+function refreshSyncedView(){
+  if(!refreshPending || document.hidden || calBusy || view.querySelector('[data-unsaved]') ||
+      /TEXTAREA|INPUT|SELECT/.test(document.activeElement?.tagName)) return;
+  refreshPending=false;
+  const y=scrollY;
+  refreshDay(); header(); VIEWS[current](); window.scrollTo(0,y);
+}
+view.addEventListener('focusout',()=>setTimeout(refreshSyncedView,100));
 async function syncNow(){
-  if (gBusy) return false;
-  if (!S.settings.gClientId) return false;
+  if(gBusy || !S.settings.gClientId) return false;
   clearTimeout(gTimer);
-  if (!navigator.onLine || !tokenValid()){ setGState('need'); return false; }
-  let sent = -1, retry = false;
-  gBusy = true; setGState('busy');
+  if(!navigator.onLine || !tokenValid()){ setGState('need'); return false; }
+  let sent=-1, retry=false;
+  gBusy=true; lastProbe=Date.now();
+  if(dirty || gState!=='ok') setGState('busy');
   try {
-    if (!gFileId){
-      const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name)&q=${encodeURIComponent(`name='${GFILE}'`)}`);
-      const j = await r.json(); gFileId = (j.files && j.files[0] && j.files[0].id) || null;
+    const files=await listReplicas();
+    const own=files.find(f=>f.name===replicaName);
+    gFileId=own?.id || null;
+    const updates=[];
+    for(const f of files){
+      if(f.version && knownVersions.get(f.id)===f.version) continue;
+      const r=await gfetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media');
+      const j=await r.json();
+      if((j.app && j.app!==APP_ID) || !j.data?.days || !Array.isArray(j.data.learns)) throw Error('Invalid Drive file');
+      updates.push([f,j.data]);
     }
-    let remote = null;
-    if (gFileId){ const r = await gfetch(`https://www.googleapis.com/drive/v3/files/${gFileId}?alt=media`); const j = await r.json(); if (!j?.data) throw Error('Invalid Drive file'); remote = j.data; }
+    if(S.sample && !updates.length){setGState('need');toast('サンプルを終了すると同期できます');return false;}
+    if(!updates.length && !dirty && own){
+      syncFails=0;
+      S.settings.gLastSync=Date.now();
+      setGState('ok');
+      refreshSyncedView();
+      syncWeekIfDue();
+      return !storageFailed;
+    }
     markChanges();
-    if (remote){
-      if (!remote.days || !Array.isArray(remote.learns)) throw Error('Invalid Drive data');
-      const merged = mergeState(S, remote);
-      S = merged; RESET = S.settings.resetHour ?? 2;
+    if(updates.length){
+      weekPending=true;
+      let merged=S;
+      for(const [,data] of updates) merged=mergeState(merged,data);
+      S=merged; RESET=S.settings.resetHour??2;
+      _snap=snapOf(S);
+      calendarWeek=null; calMessages.week='';
+      refreshPending=true;
+      persist();
+      if(storageFailed) throw Error('storage');
+      for(const [f] of updates) knownVersions.set(f.id,f.version);
+      refreshSyncedView();
     }
-    if (S.sample && !remote){ setGState('need'); toast('サンプルを終了すると同期できます'); return false; }
-    S.sample = false;
-    persist();
-    sent = revision;
-    _snap = snapOf(S);
-    const body = JSON.stringify({ app: APP_ID, version: 1, exportedAt: new Date().toISOString(), data: S });
-    if (gFileId){
-      await gfetch(`https://www.googleapis.com/upload/drive/v3/files/${gFileId}?uploadType=media`, { method:'PATCH', headers:{ 'Content-Type':'application/json' }, body });
-    } else {
-      const meta = { name: GFILE, parents: ['appDataFolder'] }, bd = 'hibi' + Date.now();
-      const mp = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`;
-      const r = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method:'POST', headers:{ 'Content-Type':'multipart/related; boundary=' + bd }, body: mp });
-      gFileId = (await r.json()).id;
+    sent=revision;
+    if(dirty || !own){
+      const data={...S,settings:{...S.settings}};
+      DEVICE_KEYS.forEach(k=>delete data[k]);
+      DEVICE_SETTINGS.forEach(k=>delete data.settings[k]);
+      const body=JSON.stringify({app:APP_ID,version:1,exportedAt:new Date().toISOString(),data});
+      let response;
+      if(gFileId){
+        response=await gfetch('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(gFileId)+'?uploadType=media&fields=id,version',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+      } else {
+        const meta={name:replicaName,parents:['appDataFolder']}, bd='hibi'+Date.now();
+        const mp=['--'+bd,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+bd,'Content-Type: application/json','',body,'--'+bd+'--'].join('\r\n');
+        response=await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});
+      }
+      const ack=await response.json();
+      if(!ack.id || (gFileId && gFileId!==ack.id)) throw Error('Missing Drive confirmation');
+      gFileId=ack.id; knownVersions.set(ack.id,ack.version);
     }
-    S.settings.gLastSync = Date.now();
-    dirty = sent !== revision;
+    syncFails=0;
+    S.settings.gLastSync=Date.now();
+    dirty=sent!==revision;
     persist();
-    setGState(dirty ? 'pending' : 'ok');
-
-    if (gWeekOK && Date.now() - gWeekAt > 5 * 60000){ gWeekAt = Date.now(); uploadWeekSummary().catch(() => { gWeekAt = 0; }); }
-    const typing = document.activeElement && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName);
-    if (!typing && !calBusy && !dirty && !view.querySelector("[data-unsaved]")){ refreshDay(); header(); VIEWS[current](); }
-    return !dirty;
+    setGState(dirty?'pending':'ok');
+    syncWeekIfDue();
+    return !dirty && !storageFailed;
   } catch(e){
-    retry = !!tokenValid();
-    setGState(retry ? 'error' : 'need');
+    retry=!!tokenValid();
+    syncFails++;
+    setGState(retry?'error':'need');
     return false;
   } finally {
-    gBusy = false;
-    if (navigator.onLine && tokenValid() && (retry || (sent >= 0 && sent !== revision))){
+    gBusy=false;
+    if(!S.sample && navigator.onLine && tokenValid() && (retry || dirty)){
       clearTimeout(gTimer);
-      gTimer = setTimeout(syncNow, retry ? 30000 : 1000);
+      gTimer=setTimeout(syncNow,retry?Math.min(60000,1500*2**Math.min(syncFails,6)):600);
     }
   }
-
-
 }
+let weekPending=false;
+function syncWeekIfDue(){
+  if(!dirty && gWeekOK && Date.now()-gWeekAt>5*60000 && (!gWeekAt || weekPending)){
+    gWeekAt=Date.now(); weekPending=false;
+    uploadWeekSummary().catch(()=>{gWeekAt=0;});
+  }
+}
+function probeDrive(){
+  if(S.sample || document.hidden || !navigator.onLine || !S.settings.gClientId || gBusy) return;
+  if(!tokenValid()){setGState('need');return;}
+  if(!dirty && !syncFails && Date.now()-lastProbe>=1000) syncNow();
+}
+setInterval(probeDrive,15000);
+
 /* 週のまとめを、Googleドライブの普通のファイルとして保存（Claudeのスケジュールタスクが読む） */
 const WEEK_FOLDER = '日々のノート_週のまとめ';
 let gWeekFolder = null;
@@ -2797,15 +2959,16 @@ function weekSummaryText(ws){
   return L.join('\n');
 }
 function scheduleSync(){
+  weekPending=true;
   clearTimeout(gTimer);
   if (!S.settings.gClientId || !navigator.onLine || !tokenValid()){ setGState('need'); return; }
   setGState('pending');
-  gTimer = setTimeout(syncNow, 3000);
+  gTimer = setTimeout(syncNow, 650);
 }
 function reconnect(){
   if (!S.settings.gClientId) return;
   if (!navigator.onLine){ setGState('offline'); return; }
-  if (tokenValid()) syncNow();
+  if (tokenValid()){ if(dirty || syncFails || gState==='offline' || Date.now()-lastProbe>1200) syncNow(); }
   else { loadGis(); setGState('need'); }
 }
 window.addEventListener('offline', () => { clearTimeout(gTimer); setGState('offline'); });
@@ -2815,7 +2978,7 @@ async function gTap(){
   if (!S.settings.gClientId){ go('life'); return; }
   if (tokenValid()){ syncNow(); return; }
   if (!gReady()){ loadGis(); toast('準備中です。もう一度押してください'); return; }
-  try { await requestToken(); if (await syncNow()) toast('Googleドライブと同期しました'); }
+  try { await requestToken(); knownVersions.clear(); gWeekFolder=null; if (await syncNow()) toast('Googleドライブと同期しました'); }
   catch(e){ setGState('need'); toast('Googleにつながりませんでした。もう一度押してください'); }
 }
 function setGState(st){
@@ -2833,13 +2996,13 @@ function setGState(st){
 }
 function syncPanel(){
   const id = S.settings.gClientId || '', t = S.settings.gLastSync ? new Date(S.settings.gLastSync) : null;
-  return `<div class="dstep"><span class="qn">G</span><div><h3>Googleドライブで自動同期</h3><p class="hint">iPadとPCで同じ記録を使えます。記録は端末に保存し、接続が戻ると同期します。認証が切れた場合は「Googleで同期」を押してください。</p></div></div>
+  return `<div class="dstep"><span class="qn">G</span><div><h3>Googleドライブで自動同期</h3><p class="hint">各端末で同じGoogleアカウントを選んでください。認証中は保存後と再接続時に同期し、画面を開いている間は15秒ごとに更新を確認します。認証が切れたら「Googleで同期」を押してください。</p></div></div>
     <label class="f sub">クライアントID<input type="text" id="g-id" value="${esc(id)}" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
     <div class="row"><button class="btn" id="g-save">IDを保存</button>${id ? `<button class="btn primary" id="g-now">Googleで同期</button>` : ''}</div>
     ${id ? `<p class="small muted">最後の同期：${t ? t.toLocaleString('ja-JP') : 'まだ同期していません'}</p>` : ''}`;
 }
 function bindSync(){
-  const s = document.getElementById('g-save'); if (s) s.onclick = () => { S.settings.gClientId = document.getElementById('g-id').value.trim(); save(); loadGis(); setGState('need'); toast(S.settings.gClientId ? 'IDを保存しました' : 'IDを消しました'); viewLife(); };
+  const s = document.getElementById('g-save'); if (s) s.onclick = () => { if(gBusy) return toast('同期が終わってから変更してください'); gToken=null; knownVersions.clear(); gWeekFolder=null; S.settings.gClientId = document.getElementById('g-id').value.trim(); save(); loadGis(); setGState('need'); toast(S.settings.gClientId ? 'IDを保存しました' : 'IDを消しました'); viewLife(); };
   const n = document.getElementById('g-now'); if (n) n.onclick = gTap;
 }
 
@@ -2885,7 +3048,7 @@ function showImportConfirm(text){
       ${summaryList(dataSummary(b.data))}
       <div class="row"><button class="btn primary" id="rs-go">置き換える</button><button class="btn ghost" id="rs-cancel">やめる</button></div></div>`;
     document.getElementById('rs-go').onclick = () => {
-      S = pendingImport; pendingImport = null;
+      S = pendingImport; pendingImport = null; knownVersions.clear();
       S.settings = Object.assign({ resetHour:2, iosTimer:false, simple:true }, S.settings); RESET = S.settings.resetHour; S.sample = false;
       refreshDay(); save(); header(); toast('バックアップから戻しました'); viewLife();
     };
@@ -2928,7 +3091,7 @@ function themeLabel(){ const t = document.documentElement.dataset.theme; return 
 let current = 'tonight';
 const VIEWS = { tonight:viewTonight, habits:viewHabits, emo:viewEmo, life:viewLife };
 function go(tab){
-  if (tab==='habits' && current==='tonight' && view.querySelector('[data-unsaved]')) saveJournal(true);
+  if (current==='tonight' && view.querySelector('[data-unsaved]')) saveJournal(true);
   if (tab === 'learn') tab = 'emo';
   if (tab === 'emo' && current !== 'emo') { emoOpen = null; needsOpen = null; statsOpen = false; }
   if (!VIEWS[tab]) tab = 'tonight';
@@ -2952,7 +3115,12 @@ const hash = location.hash.slice(1);
 go(VIEWS[hash] ? hash : 'tonight');
 
 function onReturn(){
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible'){
+    if(current==='tonight' && view.querySelector('[data-unsaved]')) saveJournal(true);
+    if (dirty && navigator.onLine && tokenValid()) syncNow();
+    return;
+  }
+  refreshSyncedView();
   if (refreshDay()){ header(); go(current); toast('新しい日になりました'); }
 
   reconnect();
