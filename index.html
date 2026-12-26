@@ -145,6 +145,8 @@ details.estats{display:block}
 .jsub{display:flex;gap:10px;align-items:baseline;margin-top:4px}
 textarea,input[type=text],input[type=search]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:64px;resize:vertical}
+textarea[id^="j-harm"]::placeholder{color:color-mix(in srgb,var(--fg) 56%,var(--surface2));filter:grayscale(1);opacity:1}
+textarea[id^="j-harm"]:placeholder-shown{field-sizing:content;max-height:10em}
 .mood{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .mood .chip{padding:6px 2px;font-size:.75rem;text-align:center;border-radius:10px}
 
@@ -498,7 +500,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v89', APP_UPDATED = '2026/12/19';
+const APP_VERSION = 'v90', APP_UPDATED = '2026/12/26';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -1138,14 +1140,113 @@ function emoLines(d){
 }
 const isWeekend = d => d && d.dayType ? d.dayType === 'off' : [0,6].includes(base().getDay());
 const scoreToMood = v => v == null ? 0 : v >= 80 ? 5 : v >= 60 ? 4 : v >= 40 ? 3 : v >= 20 ? 2 : 1;
+/* HARM記入例はこの端末だけで保持し、日記・同期・バックアップから分離する。 */
+const EXAMPLE_KEY = KEY + '-harm-examples';
+let examples = {};
+try { examples = JSON.parse(localStorage.getItem(EXAMPLE_KEY) || '{}') || {}; } catch {}
+async function readExampleSheet(file){
+  if (file.size > 10*1024*1024) throw Error('size');
+  const bytes = new Uint8Array(await file.arrayBuffer()), view = new DataView(bytes.buffer);
+  const u16 = i => view.getUint16(i,true), u32 = i => view.getUint32(i,true);
+  const decode = b => new TextDecoder().decode(b);
+  let end = bytes.length-22;
+  while (end >= 0 && end >= bytes.length-65557 && u32(end)!==0x06054b50) end--;
+  if (end < 0 || u32(end)!==0x06054b50) throw Error('zip');
+  const files = new Map();
+  for (let i=0, p=u32(end+16); i<u16(end+10); i++){
+    if (u32(p)!==0x02014b50) throw Error('zip');
+    const n=u16(p+28);
+    files.set(decode(bytes.subarray(p+46,p+46+n)),p);
+    p+=46+n+u16(p+30)+u16(p+32);
+  }
+  async function xml(name){
+    const p=files.get(name);
+    if (p==null || u32(p+24)>5000000) throw Error('sheet');
+    const h=u32(p+42), start=h+30+u16(h+26)+u16(h+28);
+    let data=bytes.subarray(start,start+u32(p+20));
+    if (u16(p+10)===8){
+      const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+      data=new Uint8Array(u32(p+24));
+      let pos=0;
+      while (true){
+        const {value,done}=await reader.read();
+        if (done) break;
+        if (pos+value.length>data.length){ await reader.cancel(); throw Error('size'); }
+        data.set(value,pos); pos+=value.length;
+      }
+      if (pos!==data.length) throw Error('length');
+    } else if (u16(p+10)!==0) throw Error('compression');
+    const doc=new DOMParser().parseFromString(decode(data),'application/xml');
+    if (doc.querySelector('parsererror')) throw Error('xml');
+    return doc;
+  }
+  const book=await xml('xl/workbook.xml');
+  const sheet=book.querySelector('sheet[name="時系列"]');
+  const rid=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+  const rel=await xml('xl/_rels/workbook.xml.rels');
+  const target=[...rel.querySelectorAll('Relationship')].find(r=>r.getAttribute('Id')===rid).getAttribute('Target');
+  const doc=await xml(new URL(target,'https://local.invalid/xl/workbook.xml').pathname.slice(1));
+  const textOf=el=>[...el.querySelectorAll('t')].map(t=>t.textContent).join('');
+  const strings=files.has('xl/sharedStrings.xml') ? [...(await xml('xl/sharedStrings.xml')).querySelectorAll('si')].map(textOf) : [];
+  const epoch=/^(1|true)$/.test(book.querySelector('workbookPr')?.getAttribute('date1904')) ? Date.UTC(1904,0,1) : Date.UTC(1899,11,30);
+  const imported={};
+  for (const row of doc.querySelectorAll('row')){
+    const cells={};
+    for (const cell of row.querySelectorAll('c')){
+      const type=cell.getAttribute('t'), v=cell.querySelector('v')?.textContent;
+      cells[cell.getAttribute('r').replace(/\d/g,'')]=type==='s'?strings[Number(v)]:type==='inlineStr'?textOf(cell):v;
+    }
+    const key='harm'+String(cells.D || '').trim()[0], text=cells.F?.trim();
+    if (!HARM_KEYS.includes(key) || !text || !cells.A || !/^([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{5}(?:[.][0-9]+)?)$/.test(cells.A)) continue;
+    const dt=/^\d{4}-\d\d-\d\d/.test(cells.A)?cells.A.slice(0,10):new Date(epoch+Math.floor(Number(cells.A))*86400000).toISOString().slice(0,10);
+    ((imported[dt] ||= {})[key] ||= []).push(text);
+  }
+  if (!Object.keys(imported).length) throw Error('empty');
+  return imported;
+}
+function exampleCount(){
+  return Object.values(examples).reduce((n,day)=>n+Object.values(day).reduce((v,x)=>v+x.length,0),0);
+}
+function bindExamples(){
+  const file=document.getElementById('harm-file'), status=document.getElementById('harm-status');
+  file.onchange=async()=>{
+    const chosen=file.files[0]; if (!chosen) return;
+    try {
+      const imported=await readExampleSheet(chosen);
+      const merged={...examples};
+      for (const [dt,fields] of Object.entries(imported)) merged[dt]={...merged[dt],...fields};
+      localStorage.setItem(EXAMPLE_KEY,JSON.stringify(merged));
+      examples=merged;
+      viewLife(); toast('記入例を読み込みました');
+    } catch(e){
+      status.textContent=e.name==='QuotaExceededError'?'端末の空き容量が不足しています。':'読み込めませんでした。「時系列」シートのあるHARMのExcelを選んでください。';
+    } finally { file.value=''; }
+  };
+  const remove=document.getElementById('harm-clear');
+  if (remove) remove.onclick=()=>{
+    if (!confirm('この端末のExcel記入例だけを外しますか？')) return;
+    localStorage.removeItem(EXAMPLE_KEY); examples={}; viewLife();
+  };
+}
+function harmExample(key){
+  const month=String(Number(TODAY.slice(0,4))-1)+TODAY.slice(4,7);
+  const target=Number(TODAY.slice(8));
+  const dates=[...new Set([...Object.keys(examples),...Object.keys(S.days)])]
+    .filter(dt=>dt.slice(0,7)===month && (examples[dt]?.[key]?.length || peek(dt)?.[key]?.trim()))
+    .sort((a,b)=>Math.abs(+a.slice(8)-target)-Math.abs(+b.slice(8)-target) || a.localeCompare(b));
+  if (!dates.length) return '';
+  const dt=dates[0], text=examples[dt]?.[key]?.join('／') || peek(dt)[key];
+  return `1年前（${dt.replaceAll('-','/')}） ${text}`;
+}
+
 function journalForm(d){
   const off = isWeekend(d);
-  const ta = ([k, l, ph = ""]) => `<label class="f">${l}<textarea id="j-${k}" placeholder="${ph}">${esc(d[k] || '')}</textarea></label>`;
+  const ta = ([k, l, ph = ""]) => `<label class="f">${l}<textarea id="j-${k}" placeholder="${esc(ph)}">${esc(d[k] || '')}</textarea></label>`;
   return `<div class="jtop">
       <label class="f jscore">点数<span class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" inputmode="numeric" id="j-score" placeholder="60" value="${d.score == null ? '' : d.score}"><span>点</span></span></label>
       <label class="f" style="flex:1">今日のタイトル<span class="row" style="gap:2px;flex-wrap:nowrap"><span>「</span><input type="text" id="j-title" placeholder="例：内外エレ修行終わり" value="${esc(d.title || '')}"><span>」</span></span></label>
     </div>
-    ${HARM_FIELDS.map(([k,label]) => ta([k,label])).join('')}
+    ${HARM_FIELDS.map(([k,label]) => ta([k,label,harmExample(k)])).join('')}
     <div class="topic">
       <div class="jsub"><b>明日やること＆障害プランニング</b></div>
       <label class="f">明日やること<input type="text" id="j-next" placeholder="例：作業前に事前確認のエクセルを開く" value="${esc(d.next || '')}"></label>
@@ -1157,6 +1258,15 @@ function journalForm(d){
     ${WE_FIELDS.slice(1).map(ta).join('')}` : ''}`;
 }
 function bindJournalForm(){
+  if (!CSS.supports('field-sizing','content')){
+    view.querySelectorAll('textarea[id^="j-harm"]').forEach(el=>{
+      const fit=()=>{
+        el.style.height='';
+        if (!el.value && el.placeholder) el.style.height=(el.scrollHeight+2)+'px';
+      };
+      fit(); el.addEventListener('input',fit);
+    });
+  }
   view.querySelectorAll('[data-stamp]').forEach(b => b.onclick = () => {
     const t = document.getElementById('j-f' + b.dataset.stamp), n = new Date(), st = `${n.getHours()}:${pad(n.getMinutes())}\n`;
     t.value = t.value ? t.value.replace(/\s*$/, '') + '\n\n' + st : st; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
@@ -1939,6 +2049,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v90 HARMの空欄に1年前の記入例をグレーで表示。Excelの記入例は端末内だけに保存</li>
             <li>v89 バージョンと更新日を画面上部に移動</li>
             <li>v88 気分ごとに細かな感情と大切なことを記録。期間・時間帯別の統計とCSV出力を追加</li>
             <li>v87 オフライン保存と再接続時の同期に対応。慈悲・呼吸をチェックで記録</li>
@@ -2335,6 +2446,11 @@ function dataPanel(){
     <p class="hint">ただし次のときは記録が消えるので、先にバックアップを作ってください：機種変更／ホーム画面のアイコンを削除して追加し直す／Safariの履歴とWebサイトデータを消去する。</p>
     <div class="dstatus ${!lb || ago > 14 ? 'warn' : ''}"><span>いまの記録</span><b>${status}</b></div>
     ${summaryList(sm)}
+    <div class="dstep"><span class="qn">例</span><div><h3>HARMの記入例</h3>
+      <p class="hint" id="harm-status" role="status">${exampleCount() ? exampleCount()+'件・' : ''}前年同月の近い日を表示。Excelの記入例はこの端末だけに保存します。</p></div></div>
+    <div class="row"><label class="btn" for="harm-file" style="cursor:pointer">記入例のExcelを選ぶ</label>
+      <input type="file" id="harm-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="vh">
+      ${exampleCount()?'<button class="linkbtn" id="harm-clear">記入例を外す</button>':''}</div>
     ${syncPanel()}
 
     <div class="dstep"><span class="qn">1</span><div><h3>バックアップを作る</h3><p class="hint">「ファイルに保存」で、iPhoneの「ファイル」アプリやiCloud Driveに保存できます。うまくいかないときは「コピー」して、メモアプリなどに貼っておきます。</p></div></div>
@@ -2373,6 +2489,7 @@ function showImportConfirm(text){
   }
 }
 function bindData(){
+  bindExamples();
   bindSync();
   document.getElementById('bk-file').onclick = async () => {
     const text = backupText(), name = backupName();
