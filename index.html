@@ -283,7 +283,7 @@ details.journal-review{display:block;overflow-wrap:anywhere}
 .review-stack li::marker{color:var(--accent)}
 .review-text{white-space:pre-wrap;padding:10px;border-radius:10px;background:var(--surface2)}
 .cal-state:empty{display:none}
-.cal-state{overflow-wrap:anywhere;line-height:1.65}
+.cal-state{white-space:pre-line;overflow-wrap:anywhere;line-height:1.65}
 .cal-state button{display:block;margin-top:6px}
 .cal-state a{color:var(--accent);display:block;margin-top:3px}
 .journal-review summary{cursor:pointer}
@@ -524,7 +524,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v98', APP_UPDATED = '2026/12/26';
+const APP_VERSION = 'v100', APP_UPDATED = '2026/12/27';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -783,8 +783,10 @@ function viewTonight(){
         <button class="btn primary" id="jsave" style="flex:1">振り返りを保存</button>
         <button class="btn" id="jtrans">英語にする</button>
       </div>
-      <button class="btn" type="button" data-calendar="day">${fmtMD(TODAY)} の日記をGoogleカレンダーに転記</button>
-      <button class="linkbtn" type="button" id="cal-check" style="align-self:flex-start">転記先と予定を確認（書き込みなし）</button>
+      <button class="btn" type="button" data-calendar="day">HARM日記の全履歴をGoogleカレンダーに転記</button>
+      <div class="hint">${TODAY.replaceAll('-','/')} までのHARM記入日が対象です。感情だけの日は除きます。</div>
+      <button type="button" id="cal-stop" class="btn small" hidden>転記を中断</button>
+      <button class="linkbtn" type="button" id="cal-check" style="align-self:flex-start">今日の転記先と予定を確認（書き込みなし）</button>
       <div class="small muted cal-state" role="status" data-state="day"></div>
       <button class="linkbtn" id="jcal" style="align-self:flex-start">日記をコピー（転記はしません）</button>
       <div id="en-box">${enBlock(d)}</div>
@@ -1421,7 +1423,7 @@ function bindJournalForm(){
   });
   const nw = document.getElementById('j-nextwk'); if (nw) nw.onclick = () => { saveJournal(true); wkView = 'next'; go('habits'); };
   bindCalendarButton('day');
-  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); const record=journalRecord(TODAY); if(!record) return toast('先に日記を入力してください'); try { await navigator.clipboard.writeText([record.title,record.body].join('\n\n')); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
+  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); const record=journalRecord(TODAY); if(!record) return toast('H・A・R・Mのいずれかに日記を入力してください'); try { await navigator.clipboard.writeText([record.title,record.body].join('\n\n')); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
 }
 function calendarText(d){
   const fm = d.feelNotes || {}, off = isWeekend(d), L = [];
@@ -1611,8 +1613,31 @@ function setHabitMark(date, id, v){
 }
 function habitStreak(id){ return streakOf(d => d && d.habits && d.habits.includes(id)); }
 let pendingDelete = null;
-/* 日ごとの転記と週の振り返りは同じ本文を使う。記入例は含めない。 */
+/* カレンダーに送る内容を、端末内の週次分析から切り分ける。 */
+function shortEmotions(d){
+  const counts=new Map();
+  const count=e=>{
+    if(EMO_POS.includes(e)||EMO_NEG.includes(e)) counts.set(e,(counts.get(e)||0)+1);
+  };
+  for(const [slot] of EMO_ALL) for(const e of new Set(d.emo?.[slot]?.e||[])) count(e);
+  if(!counts.size) for(const x of d.labels||[]) count(x.e);
+  return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([e])=>e).join('・');
+}
 function journalRecord(dt){
+  const d=peek(dt);
+  if(!d || S.sample) return null;
+  const parts=[];
+  for(const [key,label] of HARM_FIELDS){
+    const value=String(d[key]??'').trim();
+    if(value) parts.push('【'+label+'】\n'+value);
+  }
+  if(!parts.length) return null;
+  const emotions=shortEmotions(d);
+  if(emotions) parts.push('【補足・感情】\n'+emotions);
+  const title=`ｼﾞｬ　${d.score??'－'}点　「${d.title||''}」`;
+  return {dt,title,body:parts.join('\n\n'),revision:Math.max(S._u?.days?.[dt]||0,d.savedAt||0)};
+}
+function localReviewRecord(dt){
   const d=peek(dt);
   if (!d || S.sample) return null;
   const parts=[];
@@ -1668,6 +1693,8 @@ function reviewBullets(records){
           const m=text.match(new RegExp(h.name+' ([○△×])'));
           if (m) count(marks,h.name+m[1]);
         }
+      } else if (label==='補足・感情'){
+        for(const mood of text.split('・')) if(EMO_NEG.includes(mood)) feelings.add(mood);
       } else if (label==='感情'){
         for (const line of text.split('\n')){
           const value=line.slice(line.indexOf('：')+1);
@@ -1706,9 +1733,14 @@ function reviewBullets(records){
 let reviewOpen=null, reviewKey='', calendarWeek=null;
 function weeklyReviewList(){
   const linked=calendarWeek?.ws===weekKey() && calendarWeek.through===TODAY;
-  const records=linked ? calendarWeek.records : reviewDays().map(journalRecord).filter(Boolean);
+  const records=linked ? calendarWeek.records : reviewDays().map(localReviewRecord).filter(Boolean);
   if (!records.length) return '<p class="small muted">今週の記録はまだありません。</p>';
-  const {activity,wins,issues,recurring}=reviewBullets(records);
+  const analysis=records.map(r=>{
+    if(!linked || r.body.includes('【感情】')) return r;
+    const extra=localReviewRecord(r.dt)?.body.split(/\n\n(?=【)/).filter(p=>/^【(習慣|障害|感情|瞑想|JOB|できたこと|できなかったこと|よかったこと)】/.test(p))||[];
+    return {...r,body:[r.body,...extra].join('\n\n')};
+  });
+  const {activity,wins,issues,recurring}=reviewBullets(analysis);
   const group=(label,items)=>`<div><h4>${label}</h4>${items.length?`<ul>${items.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`:'<span class="small muted">該当する記録なし</span>'}</div>`;
   return `<div class="small muted">${linked?'Googleカレンダー':'端末の記録'}・${records.length}日分</div>
     ${group('今週やったこと',activity)}${group('達成したこと',wins)}${group('課題',issues)}
@@ -1722,7 +1754,7 @@ function weeklyReviewPanel(){
   return `<details class="panel journal-review" id="journal-review" ${(reviewOpen??isReviewTime())?'open':''}>
     <summary>今週の振り返り　<span class="mono small muted">${fmtMD(ws)}〜${fmtMD(TODAY)}</span></summary>
     <div class="review-stack">
-      <button class="btn" type="button" data-calendar="week">今週分を転記して振り返る</button>
+      <button class="btn" type="button" data-calendar="week">今週のHARM日記を転記して振り返る</button>
       <div role="status" class="small muted cal-state" data-state="week"></div>
       <div id="review-list" class="review-stack">${weeklyReviewList()}</div>
       ${last?`<div class="small muted">先週のミスマッチ　${esc(last)}</div>`:''}
@@ -1835,7 +1867,7 @@ function calendarEventInfo(e,dt){
   }catch{}
   return {dt,url,account:e.organizer?.email||'',title:e.summary||''};
 }
-async function transferDay(token,dt,record){
+async function transferDay(token,dt,record,listed=false){
   const id='hibinote'+dt.replaceAll('-',''), path='/'+id;
   const end=ymd(addDays(new Date(dt+'T12:00'),1));
   const fromEvent=e=>({dt,title:e.summary||'',body:e.description||''});
@@ -1847,6 +1879,17 @@ async function transferDay(token,dt,record){
   const same=e=>e.summary===record.title && (e.description||'').replace(/\r\n?/g,'\n')===record.body.replace(/\r\n?/g,'\n');
   const result=(e,action)=>({record:fromEvent(e),action,info:calendarEventInfo(e,dt)});
   const prev=await calendarRequest(token,path);
+  if(!prev && !listed){
+    // 手動転記済みの非公開予定を、別のIDで二重登録しない。
+    const query=new URLSearchParams({timeMin:dt+'T00:00:00+09:00',timeMax:end+'T00:00:00+09:00',
+      q:'ｼﾞｬ',fields:'items(id,start,end,summary,description,visibility,status,htmlLink,organizer,attendees,recurrence)'});
+    const page=await calendarRequest(token,'?'+query);
+    const existing=page?.items?.filter(e=>e.start?.date===dt && e.end?.date===end && e.visibility==='private' &&
+      e.status!=='cancelled' && !e.attendees?.length && !e.recurrence && /^ｼﾞｬ　.*点　「/.test(e.summary) &&
+      /^【(?:[HARM]｜|HARM日記】)/.test(e.description||''))||[];
+    if(existing.length>1) throw Error('conflict');
+    if(existing.length) return result(existing[0],!record || same(existing[0])?'read':'edited');
+  }
   if(prev){
     check(prev);
     if(!record || same(prev)) return result(prev,'read');
@@ -1909,6 +1952,13 @@ const calFallback={day:null,week:null};
 function showCalendarState(){
   const check=document.getElementById('cal-check');
   if(check) check.disabled=calBusy;
+  const stop=document.getElementById('cal-stop');
+  if(stop){
+    stop.hidden=!historyRunning;
+    stop.disabled=stopHistory;
+    stop.onclick=()=>{stopHistory=true;stop.disabled=true;stop.textContent='中断中…';};
+    if(!stopHistory) stop.textContent='転記を中断';
+  }
   for(const which of ['week','day']){
     const button=view.querySelector('[data-calendar="'+which+'"]');
     if(!button) continue;
@@ -1937,7 +1987,7 @@ function showCalendarState(){
         link('https://console.cloud.google.com/apis/library/calendar-json.googleapis.com'+(project?'?project='+project:''),'Google CloudでCalendar APIの設定を開く');
       }
       const file=document.createElement('button');
-      file.className='linkbtn';file.type='button';file.textContent='手動取込用の予定ファイルを保存（.ics）';
+      file.className='linkbtn';file.type='button';file.textContent='対象期間の予定ファイルを保存（.ics）';
       file.onclick=()=>{
         if(which==='day' && view.querySelector('[data-unsaved]')) saveJournal(true);
         downloadCalendarFile(dates);
@@ -1979,7 +2029,7 @@ async function checkCalendarDay(){
       const target=await calendarRequest(token,'?maxResults=1&fields=summary');
       if(!target) throw Error('forbidden');
       calInfo.day={dt,account:target.summary||'メインカレンダー',missing:true};
-      calMessages.day=fmtMD(dt)+' のアプリから転記した予定はありません。転記先が正しければ、上の転記ボタンを押してください。';
+      calMessages.day=fmtMD(dt)+' のアプリから転記した予定はありません。転記先が正しければ、上のボタンで全履歴を転記できます。';
     }
   }catch(e){
     calMessages.day=calendarError(e.message);
@@ -1993,7 +2043,7 @@ function bindCalendarButton(which){
   view.querySelector('[data-calendar="'+which+'"]').onclick=()=>runCalendar(which);
 }
 const calendarErrors={
-  sample:'サンプルの記録は転記できません。',empty:'先に今日の記録を入力してください。',
+  sample:'サンプルの記録は転記できません。',empty:'当日までのHARM日記がありません。感情だけの日は転記しません。',listing:'既存の日記を確認できませんでした。転記を中止しました。',
   client:'「記録」のGoogleクライアントIDと、Google Cloudの承認済みJavaScript生成元を確認してください。',
   loading:'Googleの認証画面を読み込めません。通信状態を確認し、もう一度押してください。',
   permission:'Googleカレンダーの許可が必要です。もう一度押して予定の編集を許可してください。',
@@ -2014,19 +2064,105 @@ const calendarErrors={
 function calendarError(code){
   return calendarErrors[code] || '転記できませんでした。再試行してください。'+(/^http\d+$/.test(code)?'（'+code+'）':'');
 }
-async function runCalendar(which){
+function historyDates(through){
+  return Object.keys(S.days).filter(dt=>/^\d{4}-\d\d-\d\d$/.test(dt) && dt<=through &&
+    ymd(new Date(dt+'T12:00'))===dt && journalRecord(dt)).sort();
+}
+// 過去の手動登録や旧形式の日記も対象期間から探す。本文は一覧に含めない。
+async function previousJournals(token,dates){
+  const target=new Set(dates), matches=new Map();
+  const end=ymd(addDays(new Date(dates.at(-1)+'T12:00'),1));
+  const query=new URLSearchParams({timeMin:dates[0]+'T00:00:00+09:00',timeMax:end+'T00:00:00+09:00',
+    maxResults:'2500',fields:'nextPageToken,items(id,start,end,summary,status)'});
+  do{
+    const page=await calendarRequest(token,'?'+query);
+    if(!page || (!Array.isArray(page.items) && !page.kind && !page.nextPageToken && Object.keys(page).length)) throw Error('listing');
+    for(const e of page.items||[]){
+      const dt=e.start?.date;
+      if(!target.has(dt) || e.status==='cancelled' || e.id==='hibinote'+dt.replaceAll('-','')) continue;
+      if(e.end?.date!==ymd(addDays(new Date(dt+'T12:00'),1))) continue;
+      if(/^(?:ジャ\s*[-−ー0-9 ]*点|2分日記(?:\s|$)|日々のノート(?:\s|$))/.test((e.summary||'').normalize('NFKC').trim())) matches.set(dt,true);
+    }
+    if(!page.nextPageToken || stopHistory) break;
+    query.set('pageToken',page.nextPageToken);
+  }while(true);
+  return matches;
+}
+let stopHistory=false,historyRunning=false;
+async function transferHistory(){
   if(calBusy) return;
-  const weekly=which==='week',ws=weekKey(),today=TODAY;
-  const dates=weekly?reviewDays():[today];
+  if(view.querySelector('[data-unsaved]')) saveJournal(true);
+  const dates=historyDates(TODAY), total=dates.length;
+  calBusy=historyRunning=true; stopHistory=false;
+  calInfo.day=calFallback.day=null;
+  const counts={created:0,updated:0,read:0},held=[],failed=[];
+  let processed=0, interrupted='',changed=false;
+  try{
+    if(S.sample) throw Error('sample');
+    if(!total) throw Error('empty');
+    if(!navigator.onLine) throw Error('offline');
+    calMessages.day=total+'日分の転記先を確認中…'; showCalendarState();
+    const token=await calendarToken();
+    const existing=await previousJournals(token,dates);
+    for(const dt of dates){
+      if(stopHistory) break;
+      calMessages.day=(processed+1)+' / '+total+'日　'+dt+' を確認中…'; showCalendarState();
+      try{
+        const record=journalRecord(dt);
+        if(!record || existing.has(dt)){
+          held.push(dt+'（'+(record?'既存の日記':'変更あり')+'）');
+        }else{
+          const result=await transferDay(token,dt,record,true);
+          if(!result) throw Error('unverified');
+          calInfo.day=result.info;
+          if(Object.hasOwn(counts,result.action)) counts[result.action]++;
+          else held.push(dt+'（'+(result.action==='newer'?'カレンダーが新しい':'手直しあり')+'）');
+          const latest=journalRecord(dt);
+          if(latest?.title!==record.title || latest?.body!==record.body) changed=true;
+        }
+      }catch(e){
+        if(!navigator.onLine || ['permission','disabled','forbidden','limit','network','offline'].includes(e.message)) throw e;
+        failed.push(dt+' '+calendarError(e.message));
+      }
+      processed++;
+    }
+  }catch(e){
+    interrupted=calendarError(e.message);
+    if(!processed && ['disabled','forbidden','popup','permission','offline','loading','client','timeout'].includes(e.message) && total){
+      calFallback.day={dates,code:e.message};
+    }
+  }finally{
+    const summary=[];
+    if(processed){
+      summary.push(processed+'日分を確認。新規 '+counts.created+'件・更新 '+counts.updated+'件・転記済み '+counts.read+'件。');
+      if(counts.created+counts.updated) summary.push('保存を確認しました。');
+      if(held.length) summary.push('上書きせず保持 '+held.length+'件　'+held.join('、'));
+      if(failed.length) summary.push('未確認 '+failed.length+'件　'+failed.join('、'));
+    }
+    if(interrupted) summary.push(interrupted);
+    if(processed<total && (processed || stopHistory)) summary.push('残り '+(total-processed)+'日分。もう一度押すと転記済みの予定を照合して再開します。');
+    if(changed || view.querySelector('[data-unsaved]')) summary.push('転記中の変更を反映するには、もう一度押してください。');
+    calMessages.day=summary.join('\n');
+    if(counts.created+counts.updated){ calendarWeek=null; calMessages.week=''; }
+    calBusy=historyRunning=false;
+    showCalendarState();
+    const list=document.getElementById('review-list');
+    if(list) list.innerHTML=weeklyReviewList();
+  }
+}
+
+async function runCalendar(which){
+  if(which==='day') return transferHistory();
+  if(calBusy) return;
+  const ws=weekKey(),today=TODAY;
+  const dates=reviewDays();
   calBusy=true;
   const results=[],failed=[],edited=[],newer=[];
   calInfo[which]=null;calFallback[which]=null;
   try{
     if(S.sample) throw Error('sample');
-    if(!weekly && view.querySelector('[data-unsaved]')) saveJournal(true);
-    if(!weekly && !journalRecord(today)) throw Error('empty');
     if(!navigator.onLine) throw Error('offline');
-    if(weekly){calendarWeek=null;reviewOpen=true;}
+    calendarWeek=null;reviewOpen=true;
     calMessages[which]='転記先のGoogleアカウントを確認中…';showCalendarState();
     const token=await calendarToken();
     for(const dt of dates){
@@ -2034,32 +2170,24 @@ async function runCalendar(which){
       try{
         const record=journalRecord(dt);
         const result=await transferDay(token,dt,record);
-        if(!result) continue;
+        if(!result || (!record && !/^【[HARM]｜/m.test(result.record.body))) continue;
         calInfo[which]=result.info;
         results.push(result.record);
         if(result.action==='edited') edited.push(fmtMD(dt));
         if(result.action==='newer') newer.push(fmtMD(dt));
-        if(!weekly){
-          calMessages.day={read:'転記済みの終日予定を確認しました。',created:'終日予定に転記し、保存を確認しました。',updated:'終日予定を更新し、保存を確認しました。',edited:'カレンダーで手直しされたため、上書きしていません。',newer:'カレンダーの記録が新しいため、上書きしていません。Googleで同期してから再試行してください。'}[result.action];
-          const latest=journalRecord(dt);
-          if(view.querySelector('[data-unsaved]') || latest?.title!==record?.title || latest?.body!==record?.body) calMessages.day+=' 転記中に記録が変わりました。もう一度押してください。';
-          calendarWeek=null;calMessages.week='';
-        }
       }catch(e){
-        if(!weekly || !navigator.onLine || ['permission','disabled','forbidden','limit','network'].includes(e.message)) throw e;
+        if(!navigator.onLine || ['permission','disabled','forbidden','limit','network'].includes(e.message)) throw e;
         failed.push(fmtMD(dt)+' '+calendarError(e.message));
       }
     }
-    if(weekly){
-      calendarWeek=results.length?{ws,through:today,records:results}:null;
-      calMessages.week=[results.length?results.length+'日分を確認しました。':failed.length?'':'転記する記録はありません。',edited.length?'手直しを保持：'+edited.join('、'):'',newer.length?'カレンダーのほうが新しい日：'+newer.join('、'):'',...failed].filter(Boolean).join(' ');
-    }
+    calendarWeek=results.length?{ws,through:today,records:results}:null;
+    calMessages.week=[results.length?results.length+'日分を確認しました。':failed.length?'':'転記する記録はありません。',edited.length?'手直しを保持：'+edited.join('、'):'',newer.length?'カレンダーのほうが新しい日：'+newer.join('、'):'',...failed].filter(Boolean).join(' ');
   }catch(e){
     if(!results.length && !failed.length && ['disabled','forbidden','popup','permission','offline','loading','client','timeout'].includes(e.message) && dates.some(dt=>journalRecord(dt))){
       calFallback[which]={dates,code:e.message};
     }
     calMessages[which]=[results.length?results.length+'日分を確認。':'',...failed,calendarError(e.message)].filter(Boolean).join(' ');
-    if(weekly) calendarWeek=null;
+    calendarWeek=null;
   }finally{
     calBusy=false;
     showCalendarState();
@@ -2631,6 +2759,8 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v100 当日までのHARM日記をまとめてGoogleカレンダーに転記</li>
+            <li>v99 カレンダーにはHARMの本文と主な感情を最大3つだけ転記</li>
             <li>v98 書き込む前に転記先と日記予定の有無を確認できるように変更</li>
             <li>v97 日記の転記先を選択し、Googleカレンダーでの保存結果と予定へのリンクを表示</li>
             <li>v96 PC・スマホ間の項目別同期と定期確認、通信復旧時の再送に対応</li>
