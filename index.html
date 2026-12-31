@@ -418,6 +418,11 @@ body.med-on .ver{display:none}
 .bulk textarea{min-height:110px}
 .hright{display:flex;align-items:center;gap:10px}
 .practice{display:grid;gap:4px}
+.day-off{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;width:100%;padding:8px 0 0;background:none;border:0;border-top:1px solid var(--line);font-size:.94rem;font-weight:700}
+.day-off span{width:44px;height:26px;padding:3px;border-radius:14px;background:var(--muted)}
+.day-off span::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:var(--surface)}
+.day-off[aria-checked="true"] span{background:var(--good)}
+.day-off[aria-checked="true"] span::before{transform:translateX(18px)}
  .practice-row{display:flex;align-items:center;gap:5px;min-height:58px}
 .practice-row+.practice-row{border-top:1px solid var(--line)}
 .practice-row strong{margin-right:auto;font-size:.94rem}
@@ -524,7 +529,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v100', APP_UPDATED = '2026/12/27';
+const APP_VERSION = 'v101', APP_UPDATED = '2026/12/31';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -772,9 +777,10 @@ function viewTonight(){
   <div class="today ${isSimple()?'simple':''}">
     ${!isSimple() || [0,6].includes(base().getDay()) ? advicePanel() : ''}
     <div class="tcol">
-    <section class="panel practice" id="practice">${practicePanel()}</section>
-
-    ${jobPanel()}
+    <section class="panel practice">
+      <div id="practice">${practicePanel()}</div>
+      ${dayOffSwitch(d)}
+    </section>
     </div><div class="tcol">
     <section class="panel" aria-labelledby="s2">
       <div class="step"><span class="n">1</span><h2 id="s2">一日の振り返り</h2>${doneJ?'<span class="done-tag">保存済み</span>':''}</div>
@@ -1100,6 +1106,9 @@ function jobWeek(){
   days.forEach(dt => { const d = peek(dt) || {}; if (d.jobOff) return; total += 4; done += Object.keys(d.job || {}).length; });
   return { days, total, done, left: total - done };
 }
+function dayOffSwitch(d){
+  return `<button type="button" class="day-off" role="switch" data-joboff aria-checked="${!!d.jobOff}">今日は休み<span aria-hidden="true"></span></button>`;
+}
 function jobPanel(){
 
   const w = jobWeek(), d = peek(TODAY) || {}, job = d.job || {}, wd = new Date(TODAY+'T12:00').getDay(), isWk = wd >= 1 && wd <= 5;
@@ -1111,7 +1120,7 @@ function jobPanel(){
     <div class="jobgrid" aria-label="今週の進み">${w.days.map(dt => { const x = peek(dt) || {}, j = x.job || {}, dd = new Date(dt+'T12:00');
       return `<div class="jday ${dt === TODAY ? 'today' : ''}"><span class="small">${WD[dd.getDay()]}</span><span class="jcells">${JOB_CP.map(([k, l]) => dt > TODAY || x.jobOff ? `<i class="${x.jobOff ? 'off' : ''}"></i>` : `<button type="button" class="jc ${j[k] ? 'on' : ''}" data-jcell="${dt}|${k}" aria-pressed="${!!j[k]}" aria-label="${dd.getMonth()+1}/${dd.getDate()} ${l}"></button>`).join('')}</span></div>`; }).join('')}</div>
     <p class="small muted" style="margin:0">チェックし忘れたときは、上のマスを押すと付けられます（もう一度押すと外れます）。</p>
-    ${isWk ? `<button class="linkbtn" data-joboff style="align-self:flex-end">${d.jobOff ? '休みを取り消す' : '今日は休み（20から4を引く）'}</button>` : ''}
+    ${dayOffSwitch(d)}
   </section>`;
 }
 function bindJob(){
@@ -1122,7 +1131,19 @@ function bindJob(){
   view.querySelectorAll('[data-jcell]').forEach(b => b.onclick = () => { const [dt, k] = b.dataset.jcell.split('|'), d = day(dt); d.job = d.job || {};
     if (d.job[k]) delete d.job[k]; else d.job[k] = dt === TODAY ? hm() : 'あとで';
     save(); toast(`今週の残り ${jobWeek().left}`); rr(); });
-  const off = view.querySelector('[data-joboff]'); if (off) off.onclick = () => { const d = day(TODAY); d.jobOff = !d.jobOff; save(); rr(); };
+  const off = view.querySelector('[data-joboff]');
+  if(off) off.onclick=()=>{
+    const d=day(TODAY);
+    d.jobOff=!d.jobOff;
+    save();
+    // 日記の入力とカーソル位置を保つため、トップ画面は描画し直さない。
+    if(current==='tonight') off.setAttribute('aria-checked',String(d.jobOff));
+    else {
+      rr();
+      view.querySelector('[data-joboff]')?.focus({preventScroll:true});
+    }
+    if(!storageFailed) toast(d.jobOff?'今日は休みにしました':'休みを取り消しました');
+  };
 }
 let emotionPeriod = '7', emotionSlot = '', statsOpen = false;
 function emotionRows(){
@@ -2759,6 +2780,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v101 「今日」に休みの切り替えを追加し、今週のJOBは「感情」に集約</li>
             <li>v100 当日までのHARM日記をまとめてGoogleカレンダーに転記</li>
             <li>v99 カレンダーにはHARMの本文と主な感情を最大3つだけ転記</li>
             <li>v98 書き込む前に転記先と日記予定の有無を確認できるように変更</li>
