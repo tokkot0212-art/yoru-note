@@ -418,12 +418,10 @@ body.med-on .ver{display:none}
 .bulk textarea{min-height:110px}
 .hright{display:flex;align-items:center;gap:10px}
 .practice{display:grid;gap:4px}
-.day-off{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;width:100%;padding:8px 0 0;background:none;border:0;border-top:1px solid var(--line);font-size:.94rem;font-weight:700}
-.day-off span{width:44px;height:26px;padding:3px;border-radius:14px;background:var(--muted)}
-.day-off span::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:var(--surface)}
-.day-off[aria-checked="true"] span{background:var(--good)}
-.day-off[aria-checked="true"] span::before{transform:translateX(18px)}
- .practice-row{display:flex;align-items:center;gap:5px;min-height:58px}
+.day-off{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding-top:8px;border-top:1px solid var(--line);font-size:.94rem}
+.day-off .seg{margin:0}
+.day-off .seg button{min-height:40px;padding:4px 18px;font-size:.92rem}
+.practice-row{display:flex;align-items:center;gap:5px;min-height:58px}
 .practice-row+.practice-row{border-top:1px solid var(--line)}
 .practice-row strong{margin-right:auto;font-size:.94rem}
 .practice-row small{display:block}
@@ -529,7 +527,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v101', APP_UPDATED = '2026/12/31';
+const APP_VERSION = 'v102', APP_UPDATED = '2027/01/01';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -989,8 +987,17 @@ function quickPanel(){
   </section>`;
 }
 const EMO_SLOTS = [['m','朝'],['b8','8時休憩'],['b10','10時休憩'],['b12','12時休憩'],['b15','15時休憩'],['e','夜']];
-const EMO_ALL = EMO_SLOTS.concat([['n','昼']]);
-const curEmoSlot = () => { const h = new Date().getHours(); return h < 4 ? 'e' : h < 8 ? 'm' : h < 10 ? 'b8' : h < 12 ? 'b10' : h < 15 ? 'b12' : h < 18 ? 'b15' : 'e'; };
+const OFF_SLOTS = [['am','AM'],['pm','PM']];
+const EMO_ALL = EMO_SLOTS.concat([['n','昼']],OFF_SLOTS);
+function restDay(dt,d=peek(dt)){
+  if(typeof d?.jobOff==='boolean') return d.jobOff;
+  if(d?.dayType) return d.dayType==='off';
+  return [0,6].includes(new Date(dt+'T12:00').getDay());
+}
+const curEmoSlot = () => {
+  const now=new Date(), h=now.getHours();
+  if(restDay(TODAY)) return h<12 && ymd(now)===TODAY ? 'am' : 'pm';
+  return h < 4 ? 'e' : h < 8 ? 'm' : h < 10 ? 'b8' : h < 12 ? 'b10' : h < 15 ? 'b12' : h < 18 ? 'b15' : 'e'; };
 let emoOpen = null;
 const EMO_DETAIL = {
   'うれしい':['心が弾む','じんとする','満ち足りる','顔がほころぶ'],
@@ -1035,11 +1042,13 @@ function depthPanel(k,x){
 }
 let needsOpen = null;
 function emoPanel(){
-  const d = peek(TODAY) || {}, em = d.emo || {}, cur = curEmoSlot(), open = emoOpen || cur;
+  const em=peek(TODAY)?.emo || {}, cur=curEmoSlot();
+  const slots=restDay(TODAY) ? OFF_SLOTS : EMO_SLOTS.concat(em.n ? [['n','昼']] : []);
+  const open=slots.some(([k])=>k===emoOpen) ? emoOpen : cur;
   return `<section class="panel" aria-labelledby="se">
     <h2 id="se" class="vh">感情ラベリング</h2>
 
-    ${EMO_SLOTS.concat(em.n ? [['n','昼']] : []).map(([k, l]) => { const x = em[k] || {}, sel = x.e || [];
+    ${slots.map(([k, l]) => { const x = em[k] || {}, sel = x.e || [];
       const head = `<button type="button" class="eh" data-eopen="${k}" aria-expanded="${k === open}"><b>${l}</b>${sel.length ? `<span class="esel">${sel.map(e => `<span class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(feelingName(x,e))}</span>`).join('')}</span>` : (x.needs?.length || x.why ? '' : '<span class="small muted">まだ</span>')}${k === cur ? '<span class="nowtag">いま</span>' : ''}</button>`;
       if (k !== open) return `<div class="eslot ${k === cur ? 'cur' : ''}">${head}${x.needs?.length ? `<div class="small muted">${esc(needText(x))}</div>` : ''}${x.why ? `<p class="small muted" style="margin:0">${esc(x.why)}</p>` : ''}</div>`;
       return `<div class="eslot open ${k === cur ? 'cur' : ''}">
@@ -1103,11 +1112,16 @@ const JOB_CP = [['10','10時休み'],['12','12時休み'],['15','15時休み'],[
 function jobWeek(){
   const ws = weekKey(new Date(TODAY+'T12:00')), days = weekDays(ws).slice(0, 5);
   let total = 0, done = 0;
-  days.forEach(dt => { const d = peek(dt) || {}; if (d.jobOff) return; total += 4; done += Object.keys(d.job || {}).length; });
+  days.forEach(dt => { const d = peek(dt) || {}; if (restDay(dt,d)) return; total += 4; done += Object.keys(d.job || {}).length; });
   return { days, total, done, left: total - done };
 }
 function dayOffSwitch(d){
-  return `<button type="button" class="day-off" role="switch" data-joboff aria-checked="${!!d.jobOff}">今日は休み<span aria-hidden="true"></span></button>`;
+  const off=restDay(TODAY,d);
+  return `<div class="day-off"><b>今日は</b>
+    <div class="seg" role="group" aria-label="今日の設定">
+      <button type="button" data-joboff="0" aria-pressed="${!off}">平日</button>
+      <button type="button" data-joboff="1" aria-pressed="${off}">休み</button>
+    </div></div>`;
 }
 function jobPanel(){
 
@@ -1115,10 +1129,10 @@ function jobPanel(){
   return `<section class="panel" aria-labelledby="sj">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 id="sj" style="margin:0">今週のJOB</h3>
       <span class="joblft">残<b class="mono">${w.left}</b><small class="muted">/${w.total}</small></span></div>
-    ${isWk ? (d.jobOff ? `<p class="small muted" style="margin:0">今日は休みにしています。</p>` : `<div class="jobcp">${JOB_CP.map(([k, l]) => `<button class="btn ${job[k] ? 'on' : ''}" data-jcp="${k}" aria-pressed="${!!job[k]}"><b>${l}</b><span class="mono small">${job[k] ? '✓ ' + job[k] : '−'}</span></button>`).join('')}</div>`)
-      : '<p class="small muted" style="margin:0">土日はカウントしません。</p>'}
+    ${isWk ? (restDay(TODAY,d) ? `<p class="small muted" style="margin:0">今日は休みです。気づきはAM・PMの2枠です。</p>` : `<div class="jobcp">${JOB_CP.map(([k, l]) => `<button class="btn ${job[k] ? 'on' : ''}" data-jcp="${k}" aria-pressed="${!!job[k]}"><b>${l}</b><span class="mono small">${job[k] ? '✓ ' + job[k] : '−'}</span></button>`).join('')}</div>`)
+      : '<p class="small muted" style="margin:0">土日はJOBの集計対象外です。</p>'}
     <div class="jobgrid" aria-label="今週の進み">${w.days.map(dt => { const x = peek(dt) || {}, j = x.job || {}, dd = new Date(dt+'T12:00');
-      return `<div class="jday ${dt === TODAY ? 'today' : ''}"><span class="small">${WD[dd.getDay()]}</span><span class="jcells">${JOB_CP.map(([k, l]) => dt > TODAY || x.jobOff ? `<i class="${x.jobOff ? 'off' : ''}"></i>` : `<button type="button" class="jc ${j[k] ? 'on' : ''}" data-jcell="${dt}|${k}" aria-pressed="${!!j[k]}" aria-label="${dd.getMonth()+1}/${dd.getDate()} ${l}"></button>`).join('')}</span></div>`; }).join('')}</div>
+      return `<div class="jday ${dt === TODAY ? 'today' : ''}"><span class="small">${WD[dd.getDay()]}</span><span class="jcells">${JOB_CP.map(([k, l]) => dt > TODAY || restDay(dt,x) ? `<i class="${restDay(dt,x) ? 'off' : ''}"></i>` : `<button type="button" class="jc ${j[k] ? 'on' : ''}" data-jcell="${dt}|${k}" aria-pressed="${!!j[k]}" aria-label="${dd.getMonth()+1}/${dd.getDate()} ${l}"></button>`).join('')}</span></div>`; }).join('')}</div>
     <p class="small muted" style="margin:0">チェックし忘れたときは、上のマスを押すと付けられます（もう一度押すと外れます）。</p>
     ${dayOffSwitch(d)}
   </section>`;
@@ -1131,19 +1145,20 @@ function bindJob(){
   view.querySelectorAll('[data-jcell]').forEach(b => b.onclick = () => { const [dt, k] = b.dataset.jcell.split('|'), d = day(dt); d.job = d.job || {};
     if (d.job[k]) delete d.job[k]; else d.job[k] = dt === TODAY ? hm() : 'あとで';
     save(); toast(`今週の残り ${jobWeek().left}`); rr(); });
-  const off = view.querySelector('[data-joboff]');
-  if(off) off.onclick=()=>{
-    const d=day(TODAY);
-    d.jobOff=!d.jobOff;
+  view.querySelectorAll('[data-joboff]').forEach(button=>button.onclick=()=>{
+    const off=button.dataset.joboff==='1';
+    if(restDay(TODAY)===off) return;
+    day(TODAY).jobOff=off;
+    emoOpen=needsOpen=null;
     save();
-    // 日記の入力とカーソル位置を保つため、トップ画面は描画し直さない。
-    if(current==='tonight') off.setAttribute('aria-checked',String(d.jobOff));
-    else {
+    if(current==='tonight'){
+      view.querySelectorAll('[data-joboff]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    }else{
       rr();
-      view.querySelector('[data-joboff]')?.focus({preventScroll:true});
+      view.querySelector('[data-joboff="'+Number(off)+'"]')?.focus({preventScroll:true});
     }
-    if(!storageFailed) toast(d.jobOff?'今日は休みにしました':'休みを取り消しました');
-  };
+    if(!storageFailed) toast(off?'休みの気づきはAM・PMの2枠です':'平日の時間帯に戻しました');
+  });
 }
 let emotionPeriod = '7', emotionSlot = '', statsOpen = false;
 function emotionRows(){
@@ -1224,7 +1239,7 @@ function dailyFeeling(d){
   const counts=new Map();
   const add=e=>{if(e) counts.set(e,(counts.get(e)||0)+1);};
   for(const l of d.labels||[]) add(l.e);
-  for(const k of ['m','b8','b10','n','b12','b15','e']){
+  for(const k of ['m','b8','b10','am','n','b12','b15','e','pm']){
     for(const e of new Set(d.emo?.[k]?.e||[])){
       const n=counts.get(e)||0;
       counts.delete(e); counts.set(e,n+1);
@@ -2559,7 +2574,7 @@ function weekStats(ws){
   const emo = {}, bySlot = {}; let pos = 0, neg = 0;
   days.forEach(dt => Object.entries(dd(dt).emo || {}).forEach(([k, x]) => (x.e || []).forEach(e => { emo[e] = (emo[e] || 0) + 1; if (EMO_POS.includes(e)) pos++; else { neg++; bySlot[k] = (bySlot[k] || 0) + 1; } })));
   const scores = days.map(dt => ({ dt, v: dd(dt).score, t: dd(dt).title })).filter(x => x.v != null);
-  const jw = (() => { let total = 0, done = 0; weekDays(ws).slice(0, 5).forEach(dt => { const d = dd(dt); if (d.jobOff) return; total += 4; done += Object.keys(d.job || {}).length; }); return { total, done }; })();
+  const jw = (() => { let total = 0, done = 0; weekDays(ws).slice(0, 5).forEach(dt => { const d = dd(dt); if (restDay(dt,d)) return; total += 4; done += Object.keys(d.job || {}).length; }); return { total, done }; })();
   const w = (S.weeks || {})[ws], tasks = w ? w.tasks.map(t => ({ t, o: days.filter(x => (t.marks || {})[x] === 'o').length, tr: days.filter(x => (t.marks || {})[x] === 't').length, x: days.filter(x => (t.marks || {})[x] === 'x').length })) : [];
   return { ws, days, practices:practiceTotals(days.map(dd)),
     hab, emo, pos, neg, bySlot, scores, jw, tasks, hiitSets: days.reduce((a, dt) => a + ((peek(dt) || {}).hiit || []).reduce((b, h) => b + h.sets, 0), 0), hiitDays: days.filter(hiitDone).length,
@@ -2780,6 +2795,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v102 平日・休みの切り替えを追加し、休みの日の気づきをAM・PMの2枠に変更</li>
             <li>v101 「今日」に休みの切り替えを追加し、今週のJOBは「感情」に集約</li>
             <li>v100 当日までのHARM日記をまとめてGoogleカレンダーに転記</li>
             <li>v99 カレンダーにはHARMの本文と主な感情を最大3つだけ転記</li>
