@@ -527,7 +527,7 @@ svg.spark text{fill:var(--muted);font-family:var(--mono);font-size:9px}
 <label id="hap" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script>
-const APP_VERSION = 'v102', APP_UPDATED = '2027/01/01';
+const APP_VERSION = 'v103', APP_UPDATED = '2027/01/02';
 const KEY = 'yoru-note-v1';
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -918,7 +918,9 @@ const HARM_FIELDS = [
   ['harmH','H｜健康、メンタル、出来事に対する考え','H — HEALTH, MENTAL WELL-BEING AND REFLECTIONS'],
   ['harmA','A｜自己実現に向けたこと、学び、教訓','A — ACHIEVEMENT AND LESSONS LEARNED'],
   ['harmR','R｜リレーションシップに関すること','R — RELATIONSHIPS'],
-  ['harmM','M｜お金に関すること','M — MONEY']
+  ['harmM','M｜お金に関すること','M — MONEY'],
+  ['harmNew','新しくやったこと','SOMETHING NEW I DID'],
+  ['harmDiscard','捨てたこと','WHAT I LET GO OF']
 ];
 const HARM_KEYS = HARM_FIELDS.map(([k]) => k);
 function reflectionRows(d){
@@ -1459,7 +1461,7 @@ function bindJournalForm(){
   });
   const nw = document.getElementById('j-nextwk'); if (nw) nw.onclick = () => { saveJournal(true); wkView = 'next'; go('habits'); };
   bindCalendarButton('day');
-  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); const record=journalRecord(TODAY); if(!record) return toast('H・A・R・Mのいずれかに日記を入力してください'); try { await navigator.clipboard.writeText([record.title,record.body].join('\n\n')); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
+  const jc = document.getElementById('jcal'); if (jc) jc.onclick = async () => { saveJournal(true); const record=journalRecord(TODAY); if(!record) return toast('日記の6つの欄のいずれかに入力してください'); try { await navigator.clipboard.writeText([record.title,record.body].join('\n\n')); toast('コピーしました。カレンダーの説明欄に貼り付けられます'); } catch(e){ toast('コピーできませんでした'); } };
 }
 function calendarText(d){
   const fm = d.feelNotes || {}, off = isWeekend(d), L = [];
@@ -1658,6 +1660,9 @@ function shortEmotions(d){
   for(const [slot] of EMO_ALL) for(const e of new Set(d.emo?.[slot]?.e||[])) count(e);
   if(!counts.size) for(const x of d.labels||[]) count(x.e);
   return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([e])=>e).join('・');
+}
+function hasJournalSection(body){
+  return HARM_FIELDS.some(([,label])=>body?.includes('【'+label+'】'));
 }
 function journalRecord(dt){
   const d=peek(dt);
@@ -1922,7 +1927,7 @@ async function transferDay(token,dt,record,listed=false){
     const page=await calendarRequest(token,'?'+query);
     const existing=page?.items?.filter(e=>e.start?.date===dt && e.end?.date===end && e.visibility==='private' &&
       e.status!=='cancelled' && !e.attendees?.length && !e.recurrence && /^ｼﾞｬ　.*点　「/.test(e.summary) &&
-      /^【(?:[HARM]｜|HARM日記】)/.test(e.description||''))||[];
+      (hasJournalSection(e.description) || /^【(?:[HARM]｜|HARM日記】)/.test(e.description||'')))||[];
     if(existing.length>1) throw Error('conflict');
     if(existing.length) return result(existing[0],!record || same(existing[0])?'read':'edited');
   }
@@ -2206,7 +2211,7 @@ async function runCalendar(which){
       try{
         const record=journalRecord(dt);
         const result=await transferDay(token,dt,record);
-        if(!result || (!record && !/^【[HARM]｜/m.test(result.record.body))) continue;
+        if(!result || (!record && !hasJournalSection(result.record.body) && !/^【[HARM]｜/m.test(result.record.body))) continue;
         calInfo[which]=result.info;
         results.push(result.record);
         if(result.action==='edited') edited.push(fmtMD(dt));
@@ -2595,7 +2600,7 @@ function weekReportHTML(ws){
     ${row('感情', Object.keys(st.emo).length ? `ポジ ${st.pos}・ネガ ${st.neg}　多かった気分：${topEmo.map(([e, n]) => `<b class="${EMO_POS.includes(e) ? 'pos' : 'neg'}">${esc(e)}</b>${n}`).join('・')}` : '−')}
     ${HARM_FIELDS.map(([k,label]) => {
       const entries = st.days.map(dt => (peek(dt) || {})[k]).filter(Boolean);
-      return entries.length ? row(label[0], entries.map(esc).join('<br>')) : '';
+      return entries.length ? row(label.split('｜')[0], entries.map(esc).join('<br>')) : '';
     }).join('')}
     ${st.tries.length ? row('トライ', st.tries.map(esc).join('<br>')) : ''}
     ${st.minds.length ? row('心に残った', st.minds.map(esc).join('<br>')) : ''}
@@ -2795,6 +2800,7 @@ function viewLife(){
         <div class="policy">
           <p><b>方針：</b>このアプリは<b>振り返りと記録</b>のためのものです。<b>タスク（予定・やること）はGoogleカレンダー</b>で管理し、このアプリには入れません。ウィークリータスクは「習慣の実験」、明日やることは「振り返りから決める一手」として扱い、予定そのものはカレンダーに書きます。</p>
           <ul class="small">
+            <li>v103 HARM日記のM欄の下に「新しくやったこと」「捨てたこと」を追加</li>
             <li>v102 平日・休みの切り替えを追加し、休みの日の気づきをAM・PMの2枠に変更</li>
             <li>v101 「今日」に休みの切り替えを追加し、今週のJOBは「感情」に集約</li>
             <li>v100 当日までのHARM日記をまとめてGoogleカレンダーに転記</li>
